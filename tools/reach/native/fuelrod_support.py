@@ -171,4 +171,35 @@ def extend(changed,replace):
  anchor='\tcurrentDepthImage = ImageFromFunction( "_currentDepth", R_DepthImage );\n'
  s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_DefaultImage); // Fuel Rod isolated optical feed.\n',f)
  changed[f]=s
+ # Reach opt-in weapon projection / FP optics subview. Campaign remote
+ # cameras keep their existing view IDs and exact culling path.
+ f='neo/renderer/tr_frontend_subview.cpp';s=changed[f]
+ anchor='\tif( R_PreciseCullSurface( drawSurf, ndcBounds ) )\n'
+ s=replace(s,anchor,'''    // Reach opt-in weapon projection / isolated first-person optical surface.
+    const bool fuelScope=idStr::Cmp(drawSurf->material->GetName(),"reach/fuelrod/scope_live")==0 &&
+        drawSurf->space->entityDef->parms.allowSurfaceInViewID>0;
+    // The general subview test uses the world projection and rejects an entire
+    // curved surface on one backface. The owner FP lens is already admitted
+    // by weapon visibility and uses a separate authored projection.
+    if(fuelScope) { ndcBounds[0].Set(-1,-1,-1);ndcBounds[1].Set(1,1,1); }
+    if( !fuelScope && R_PreciseCullSurface( drawSurf, ndcBounds ) )
+''',f)
+ anchor='\tparms->renderView = *surf->space->entityDef->parms.remoteRenderView;\n\tparms->renderView.viewID = 0;\t// clear to allow player bodies to show up, and suppress view weapons\n'
+ s=replace(s,anchor,'''    parms->renderView = *surf->space->entityDef->parms.remoteRenderView;
+    const bool fuelScope=idStr::Cmp(surf->material->GetName(),"reach/fuelrod/scope_live")==0;
+    // Keep owner-body suppression in the optical camera. The FP models are
+    // separately omitted from this positive-ID subview in R_AddSingleModel.
+    parms->renderView.viewID=fuelScope ? surf->space->entityDef->parms.allowSurfaceInViewID : 0;
+    if(fuelScope && cvarSystem->GetCVarBool("g_debugWeapon")) {
+        static int nextScopePrint=0;const int now=Sys_Milliseconds();
+        if(now>=nextScopePrint) {common->Printf("[FUELSCOPEVIEW] rendered %dx%d viewID=%d\\n",stageWidth,stageHeight,parms->renderView.viewID);nextScopePrint=now+1000;}
+    }
+''',f);changed[f]=s
+ f='neo/renderer/tr_frontend_addmodels.cpp';s=changed[f]
+ anchor='void R_AddSingleModel( viewEntity_t* vEntity )\n{\n'
+ s=replace(s,anchor,anchor+'''    // Reach opt-in weapon projection / owner-ID optical subview. Stock
+    // remote cameras use viewID zero and retain their original behavior.
+    if(tr.viewDef->isSubview && tr.viewDef->renderView.viewID>0 &&
+       vEntity->entityDef->parms.allowSurfaceInViewID==tr.viewDef->renderView.viewID) return;
+''',f);changed[f]=s
  return changed
