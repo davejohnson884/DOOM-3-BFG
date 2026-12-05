@@ -35,7 +35,8 @@ inline bool Eligible( const char* model, bool tagged, bool depthHack,
 	{
 		return false;
 	}
-	return ModelNamed( model, "models/md5/weapons/reach_fuelrod/view.md5mesh" ) ||
+	return ModelNamed( model, "models/md5/weapons/reach_energy_sword/view.md5mesh" ) ||
+        ModelNamed( model, "models/md5/weapons/reach_fuelrod/view.md5mesh" ) ||
         ModelNamed( model, "reach_fuelrod_flash.prt" ) ||
         ModelNamed( model, "models/md5/weapons/reach_needle_rifle/view.md5mesh" ) ||
         ModelNamed( model, "reach_needle_rifle_flash.prt" ) ||

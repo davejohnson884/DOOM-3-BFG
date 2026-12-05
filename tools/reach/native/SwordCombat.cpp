@@ -1,0 +1,89 @@
+// Reach opt-in weapon projection / discrete sword attacks on the shared controller.
+static void ReachSwordStopMotion(idPlayer* player) {
+    if(player==NULL) return;
+    const idVec3 gravity=player->GetPhysics()->GetGravityNormal();
+    const idVec3 velocity=player->GetPhysics()->GetLinearVelocity();
+    idVec3 horizontal=velocity-gravity*(velocity*gravity);
+    const float speed=horizontal.Length();
+    if(speed>140) player->GetPhysics()->SetLinearVelocity(horizontal*(140/speed)+gravity*(velocity*gravity));
+}
+void idWeapon::ReachSwordBeginAttack() {
+    if(owner==NULL || owner->health<=0 || common->IsMultiplayer() || gameLocal.inCinematic ||
+       gameLocal.time<spawnArgs.GetInt("_sword_nextAttack")) return;
+    trace_t aim;
+    gameLocal.clip.TracePoint(aim,playerViewOrigin,playerViewOrigin+playerViewAxis[0]*ReachSword::LungeRange,MASK_SHOT_RENDERMODEL,owner);
+    idEntity* target=aim.fraction<1 ? gameLocal.GetTraceEntity(aim) : NULL;
+    const bool hostile=target!=NULL && target->IsType(idAI::Type) && target->health>0 &&
+        (static_cast<idAI*>(target)->ReactionTo(owner)&ATTACK_ON_SIGHT)!=0;
+    const bool lunge=ReachSword::CanLunge((aim.endpos-playerViewOrigin).Length(),hostile,aim.fraction<1);
+    spawnArgs.Set("_sword_target",lunge ? target->name.c_str() : "");
+    spawnArgs.SetInt("_sword_start",gameLocal.time);
+    spawnArgs.SetInt("_sword_nextAttack",gameLocal.time+ReachSword::Cooldown);
+    spawnArgs.SetBool("_sword_pending",true);spawnArgs.SetBool("_sword_contact",false);
+    spawnArgs.SetBool("_sword_lunge",lunge);spawnArgs.SetBool("_sword_playPending",true);
+    spawnArgs.SetInt("_sword_variant",spawnArgs.GetInt("_sword_variant")==1 ? 2 : 1);
+    if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] begin t=%d lunge=%d target=%s\n",gameLocal.time,lunge,spawnArgs.GetString("_sword_target"));
+}
+
+void idWeapon::ReachSwordUpdate(bool showViewModel) {
+    if(!spawnArgs.GetBool("reach_energy_sword") || common->IsMultiplayer()) return;
+    const idAnimBlend* blend=animator.CurrentAnim(ANIMCHANNEL_ALL);
+    const char* anim=blend!=NULL ? blend->AnimFullName() : "";
+    const float age=blend!=NULL ? blend->AnimTime(gameLocal.time)*.001f : 0;
+    const bool lowering=strstr(anim,"putaway")!=NULL || strstr(anim,"put_away")!=NULL;
+    const bool present=owner!=NULL && owner->health>0 && !gameLocal.inCinematic && !IsHidden() && showViewModel;
+    float power=present ? 1.0f : 0.0f;
+    if(strstr(anim,"raise")!=NULL || strstr(anim,"ready")!=NULL) power*=idMath::ClampFloat(0,1,(age-.10f)/.26f);
+    if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
+    renderEntity.shaderParms[7]=power;
+    renderEntity.shaderParms[11]=60;
+    if(worldModel.GetEntity()!=NULL) {
+        worldModel.GetEntity()->GetRenderEntity()->shaderParms[7]=power;
+        worldModel.GetEntity()->UpdateVisuals();
+    }
+    // Use the existing serialized and lifecycle-managed weapon-light slot.
+    guiLight.noShadows=true;
+    for(int i=0;i<3;++i) guiLight.lightRadius[i]=power>0 ? 100 : 0;
+    guiLight.shaderParms[SHADERPARM_RED]=.055f*power;
+    guiLight.shaderParms[SHADERPARM_GREEN]=.16f*power;
+    guiLight.shaderParms[SHADERPARM_BLUE]=.48f*power;
+    if(power<=0 && guiLightHandle!=-1) {gameRenderWorld->FreeLightDef(guiLightHandle);guiLightHandle=-1;}
+    const bool swing=strstr(anim,"slash")!=NULL || strstr(anim,"lunge")!=NULL;
+    if(!present || lowering || !swing || WEAPON_LOWERWEAPON) {
+        if(spawnArgs.GetBool("_sword_moving")) ReachSwordStopMotion(owner);
+        spawnArgs.SetBool("_sword_moving",false);
+        spawnArgs.SetBool("_sword_pending",false);spawnArgs.Set("_sword_target","");return;
+    }
+    if(!spawnArgs.GetBool("_sword_pending")) return;
+    const int elapsed=gameLocal.time-spawnArgs.GetInt("_sword_start");
+    const bool lunge=spawnArgs.GetBool("_sword_lunge");bool close=!lunge;
+    idEntity* target=gameLocal.FindEntity(spawnArgs.GetString("_sword_target"));
+    if(lunge && target!=NULL && target->IsType(idAI::Type) && target->health>0) {
+        const idVec3 center=target->GetPhysics()->GetAbsBounds().GetCenter();
+        trace_t clear;gameLocal.clip.TracePoint(clear,playerViewOrigin,center,MASK_SHOT_RENDERMODEL,owner);
+        const bool visible=gameLocal.GetTraceEntity(clear)==target || clear.fraction>=1;
+        idVec3 delta=center-playerViewOrigin;
+        // Collision remains owned by idPhysics_Player; only horizontal velocity
+        // is requested. No teleport, vertical boost or through-wall target snap.
+        delta-=owner->GetPhysics()->GetGravityNormal()*(delta*owner->GetPhysics()->GetGravityNormal());
+        const float distance=delta.Normalize();close=distance<=ReachSword::Reach;
+        if(ReachSword::MayMove(elapsed,true,visible) && !close) {
+            idVec3 velocity=owner->GetPhysics()->GetLinearVelocity();
+            const idVec3 gravity=owner->GetPhysics()->GetGravityNormal();
+            velocity=delta*ReachSword::Speed(distance)+gravity*(velocity*gravity);
+            owner->GetPhysics()->SetLinearVelocity(velocity);
+            spawnArgs.SetBool("_sword_moving",true);
+        } else if(spawnArgs.GetBool("_sword_moving")) {
+            ReachSwordStopMotion(owner);spawnArgs.SetBool("_sword_moving",false);
+        }
+    }
+    if(ReachSword::ContactDue(elapsed,lunge,close)) {
+        // Commit before applying damage: saves and repeated view queries cannot
+        // repeat a strike. The stock damage/powerup/boss rules still apply.
+        spawnArgs.SetBool("_sword_pending",false);spawnArgs.SetBool("_sword_contact",true);
+        if(spawnArgs.GetBool("_sword_moving")) ReachSwordStopMotion(owner);
+        spawnArgs.SetBool("_sword_moving",false);
+        Event_Melee();spawnArgs.SetBool("_sword_contact",false);
+        if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] contact t=%d age=%d\n",gameLocal.time,elapsed);
+    }
+}

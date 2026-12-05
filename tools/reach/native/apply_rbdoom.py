@@ -440,6 +440,8 @@ static bool R_ReachProjectionEligible( const renderEntity_t& ent, const viewDef_
     changed=fuelrod_extend(changed,replace)
     from soulcube_support import extend as soulcube_extend
     changed=soulcube_extend(changed,replace)
+    from sword_support import extend as sword_extend
+    changed=sword_extend(changed,replace)
     # Validate all changes before touching the source checkout.
     for path in paths:
         if changed[path] == original[path] or MARKER not in changed[path]:
@@ -455,6 +457,7 @@ static bool R_ReachProjectionEligible( const renderEntity_t& ent, const viewDef_
     surface_install(root,ROOT)
     (root/'neo/d3xp/ReachM319Policy.h').write_bytes((ROOT/'M319Policy.h').read_bytes())
     (root/'neo/d3xp/ReachFuelRodPolicy.h').write_bytes((ROOT/'FuelRodPolicy.h').read_bytes())
+    (root/'neo/d3xp/ReachSwordPolicy.h').write_bytes((ROOT/'SwordPolicy.h').read_bytes())
     (root/'neo/renderer/ReachSpartanModelAliases.h').write_bytes((ROOT/'SpartanModelAliases.h').read_bytes())
     (root/'neo/d3xp/ReachQuickActions.h').write_bytes((ROOT/'ReachQuickActions.h').read_bytes())
     (root/'neo/d3xp/ReachMuzzleEffects.h').write_bytes((ROOT/'MuzzleEffects.h').read_bytes())

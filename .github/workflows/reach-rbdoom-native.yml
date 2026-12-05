@@ -60,6 +60,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & build/test_camera.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test Energy Sword range, collision gate and strike timing
+        shell: pwsh
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /O2 tools/reach/native/test_sword.cpp /Fe:build/test_sword.exe /Fo:build/test_sword.obj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/test_sword.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test saved Spartan player model mapping
         shell: pwsh
         run: |
