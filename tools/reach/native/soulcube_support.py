@@ -12,4 +12,7 @@ def extend(changed,replace):
         gameLocal.Printf("[ReachSoulCube] legacy held model refreshed; souls=%d\\n",owner->inventory.GetInventoryAmmoForType(ammoType));
     }
 ''',f);changed[f]=s
+ anchor='    offset.Zero();angles.Zero();\n'
+ camera=(__import__('pathlib').Path(__file__).with_name('SoulCubeCamera.cpp')).read_text()
+ s=replace(s,anchor,anchor+camera,f);changed[f]=s
  return changed
