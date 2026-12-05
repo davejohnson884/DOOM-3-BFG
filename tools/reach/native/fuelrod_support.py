@@ -169,7 +169,7 @@ def extend(changed,replace):
  changed[f]=s
  f='neo/renderer/Image_intrinsic.cpp';s=changed[f]
  anchor='\tcurrentDepthImage = ImageFromFunction( "_currentDepth", R_DepthImage );\n'
- s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_DefaultImage); // Fuel Rod isolated optical feed.\n',f)
+ s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_RGBA8Image_RT); // Fuel Rod isolated optical feed.\n',f)
  changed[f]=s
  # Reach opt-in weapon projection / FP optics subview. Campaign remote
  # cameras keep their existing view IDs and exact culling path.
@@ -201,5 +201,30 @@ def extend(changed,replace):
     // remote cameras use viewID zero and retain their original behavior.
     if(tr.viewDef->isSubview && tr.viewDef->renderView.viewID>0 &&
        vEntity->entityDef->parms.allowSurfaceInViewID==tr.viewDef->renderView.viewID) return;
+''',f);changed[f]=s
+ # This NVRHI foundation leaves idImage::CopyFramebuffer as a counter-only
+ # stub. Complete capture only for the private scope target, keeping all stock
+ # camera/capture commands on the released path.
+ f='neo/renderer/RenderBackend.cpp';s=changed[f]
+ anchor='void idRenderBackend::CopyRender( const void* data )\n{\n\tconst copyRenderCommand_t* cmd = ( const copyRenderCommand_t* )data;\n'
+ s=replace(s,anchor,anchor+'''    if(cmd->image!=NULL && idStr::Cmp(cmd->image->GetName(),"_reachFuelScope")==0) {
+        if(r_skipCopyTexture.GetBool()) return;
+        const nvrhi::TextureDesc& source=globalImages->ldrImage->GetTextureHandle()->getDesc();
+        if(cmd->imageWidth<1 || cmd->imageHeight<1 || cmd->x<0 || cmd->y<0 ||
+           cmd->x+cmd->imageWidth>int(source.width) || cmd->y+cmd->imageHeight>int(source.height)) return;
+        if(!cmd->image->GetTextureHandle() || cmd->image->GetUploadWidth()!=cmd->imageWidth ||
+           cmd->image->GetUploadHeight()!=cmd->imageHeight) {
+            cmd->image->GenerateImage(NULL,cmd->imageWidth,cmd->imageHeight,TF_LINEAR,TR_CLAMP,TD_LOOKUP_TABLE_RGBA,commandList,true,false,1);
+        }
+        nvrhi::TextureSlice region;region.x=cmd->x;region.y=cmd->y;
+        region.width=cmd->imageWidth;region.height=cmd->imageHeight;region.depth=1;
+        commandList->copyTexture(cmd->image->GetTextureHandle(),nvrhi::TextureSlice(),globalImages->ldrImage->GetTextureHandle(),region);
+        ++pc.c_copyFrameBuffer;
+        if(cvarSystem->GetCVarBool("g_debugWeapon")) {
+            static int nextScopeCopy=0;const int now=Sys_Milliseconds();
+            if(now>=nextScopeCopy) {common->Printf("[FUELSCOPECOPY] %dx%d source=%d,%d\\n",cmd->imageWidth,cmd->imageHeight,cmd->x,cmd->y);nextScopeCopy=now+1000;}
+        }
+        return;
+    }
 ''',f);changed[f]=s
  return changed
