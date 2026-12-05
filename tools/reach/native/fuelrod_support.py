@@ -69,6 +69,30 @@ def extend(changed,replace):
  s=s.replace('const bool authored=needle ||','const bool fuelrod=spawnArgs.GetBool("reach_fuelrod");\n    const bool authored=fuelrod || needle ||')
  s=s.replace('if(needle || shotgunAction ||','if(fuelrod || needle || shotgunAction ||')
  s=s.replace('shotgun || m37Source || rocket);','shotgun || m37Source || rocket || fuelrod);')
+ # The inherited entity renderView owns this transient camera. No saved
+ # class layout or world-model render target is added.
+ anchor='\t// present the model\n\tif( showViewModel )\n'
+ s=replace(s,anchor,'''    renderEntity.remoteRenderView=NULL;
+    if(!common->IsMultiplayer() && spawnArgs.GetBool("reach_fuelrod") && showViewModel &&
+       owner!=NULL && owner->health>0 && !gameLocal.inCinematic && !pm_thirdPerson.GetBool() &&
+       !owner->spectating && owner->GetPrivateCameraView()==NULL && gameLocal.GetCamera()==NULL) {
+        const renderView_t* playerCamera=owner->GetRenderView();
+        renderView_t* scopeCamera=idEntity::GetRenderView();
+        *scopeCamera=*playerCamera;
+        scopeCamera->vieworg=playerViewOrigin;
+        scopeCamera->vieworg_weapon=playerViewOrigin;
+        scopeCamera->viewaxis=playerViewAxis;
+        const float scopeFov=RAD2DEG(2*idMath::ATan(idMath::Tan(DEG2RAD(owner->DefaultFov()*.5f))/2.0f));
+        scopeCamera->fov_x=scopeFov;scopeCamera->fov_y=scopeFov;
+        scopeCamera->viewID=0;scopeCamera->cramZNear=false;
+        scopeCamera->viewEyeBuffer=0;scopeCamera->stereoScreenSeparation=0;
+        renderEntity.remoteRenderView=scopeCamera;
+        if(cvarSystem->GetCVarBool("g_debugWeapon") && gameLocal.time>=spawnArgs.GetInt("_fuel_nextScopeTrace")) {
+            gameLocal.Printf("[FUELSCOPE] live time=%d fov=%.2f origin=%.2f %.2f %.2f\\n",gameLocal.time,scopeFov,playerViewOrigin.x,playerViewOrigin.y,playerViewOrigin.z);
+            spawnArgs.SetInt("_fuel_nextScopeTrace",gameLocal.time+1000);
+        }
+    }
+'''+anchor,f)
  changed[f]=s
  # Source-authored weapon FOV must also govern the attached flash and projected
  # world-smoke origins; keep every other weapon's fallback exactly as before.
@@ -142,5 +166,9 @@ def extend(changed,replace):
  s=replace(s,anchor,anchor+'\n        spawnArgs.SetInt("_fuel_launchTime",gameLocal.time);spawnArgs.SetBool("_fuel_ignited",false);\n        spawnArgs.Set("smoke_fly",spawnArgs.GetString("smoke_fly_arming","reach_fuelrod_arming.prt"));',f)
  anchor='if(!common->IsMultiplayer() && state==LAUNCHED && spawnArgs.GetBool("reach_fuelrod")) {\n'
  s=replace(s,anchor,anchor+(Path(__file__).resolve().parent/'FuelRodFlight.cpp').read_text()+'\n',f)
+ changed[f]=s
+ f='neo/renderer/Image_intrinsic.cpp';s=changed[f]
+ anchor='\tcurrentDepthImage = ImageFromFunction( "_currentDepth", R_DepthImage );\n'
+ s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_DefaultImage); // Fuel Rod isolated optical feed.\n',f)
  changed[f]=s
  return changed
