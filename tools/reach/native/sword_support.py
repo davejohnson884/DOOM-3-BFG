@@ -2,7 +2,8 @@
 from pathlib import Path
 def extend(changed,replace):
  f='neo/d3xp/Weapon.cpp';s=changed[f]
- s=replace(s,'#include "ReachQuickActions.h"','#include "ReachQuickActions.h"\n#include "ReachSwordPolicy.h"',f)
+ s=replace(s,'#include "ReachQuickActions.h"','#include "ReachQuickActions.h"\n#include "ReachSwordPolicy.h"\nstatic void ReachSwordStopMotion(idPlayer* player);',f)
+ anchor='void idWeapon::Clear()\n{\n';s=replace(s,anchor,anchor+'    if(spawnArgs.GetBool("reach_energy_sword") && spawnArgs.GetBool("_sword_moving")) ReachSwordStopMotion(owner);\n',f)
  for prefix in ['spawnArgs','args']:
   expr='idStr::Cmp( '+prefix+'.GetString( "model_view" ), "viewmodel_reach_m319" ) == 0'
   assert expr in s;s=s.replace(expr,'( '+expr+' || '+expr.replace('reach_m319','reach_energy_sword')+' )')
@@ -25,9 +26,20 @@ def extend(changed,replace):
        (idStr::Cmp(animname,"fire")==0 || idStr::Cmp(animname,"melee")==0)) {
         if(idStr::Cmp(animname,"melee")==0) ReachSwordBeginAttack();
         if(spawnArgs.GetBool("_sword_playPending")) {
-            animname=spawnArgs.GetBool("_sword_lunge") ? "lunge" : spawnArgs.GetInt("_sword_variant")==1 ? "slash_a" : "slash_b";
+            animname=spawnArgs.GetBool("_sword_lunge") ? (owner!=NULL && !owner->GetPhysics()->HasGroundContacts() ? "lunge_air" : "lunge") : spawnArgs.GetInt("_sword_variant")==1 ? "slash_a" : "slash_b";
             spawnArgs.SetBool("_sword_playPending",false);
         } else animname="idle";
+    }
+''',f)
+ anchor='\t\tidThread::ReturnInt( hit );\n';s=replace(s,anchor,'''        if(spawnArgs.GetBool("reach_energy_sword") && ent!=NULL) {
+            spawnArgs.SetInt("_sword_impactTime",gameLocal.time);
+            strikeSmokeStartTime=gameLocal.time;strikePos=tr.c.point;strikeAxis=-tr.endAxis;
+        }
+        if(spawnArgs.GetBool("reach_energy_sword") && g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] result hit=%d entity=%s\\n",hit,ent!=NULL ? ent->GetEntityDefName() : "none");
+'''+anchor,f)
+ anchor='void idWeapon::Event_AnimDone( int channel, int blendFrames )\n{\n';s=replace(s,anchor,anchor+'''    if(!common->IsMultiplayer() && spawnArgs.GetBool("reach_energy_sword") && channel==ANIMCHANNEL_ALL && WEAPON_ATTACK) {
+        const idAnimBlend* a=animator.CurrentAnim(channel);
+        if(a!=NULL && (strstr(a->AnimFullName(),"raise")!=NULL || strstr(a->AnimFullName(),"ready")!=NULL) && a->AnimTime(gameLocal.time)>=500) {idThread::ReturnInt(1);return;}
     }
 ''',f)
  s=s.replace('const bool authored=fuelrod ||','const bool sword=spawnArgs.GetBool("reach_energy_sword");\n    const bool authored=sword || fuelrod ||')

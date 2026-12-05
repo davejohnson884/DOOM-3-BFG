@@ -14,7 +14,7 @@ void idWeapon::ReachSwordBeginAttack() {
     gameLocal.clip.TracePoint(aim,playerViewOrigin,playerViewOrigin+playerViewAxis[0]*ReachSword::LungeRange,MASK_SHOT_RENDERMODEL,owner);
     idEntity* target=aim.fraction<1 ? gameLocal.GetTraceEntity(aim) : NULL;
     const bool hostile=target!=NULL && target->IsType(idAI::Type) && target->health>0 &&
-        (static_cast<idAI*>(target)->ReactionTo(owner)&ATTACK_ON_SIGHT)!=0;
+        static_cast<idAI*>(target)->team!=owner->team;
     const bool lunge=ReachSword::CanLunge((aim.endpos-playerViewOrigin).Length(),hostile,aim.fraction<1);
     spawnArgs.Set("_sword_target",lunge ? target->name.c_str() : "");
     spawnArgs.SetInt("_sword_start",gameLocal.time);
@@ -22,7 +22,7 @@ void idWeapon::ReachSwordBeginAttack() {
     spawnArgs.SetBool("_sword_pending",true);spawnArgs.SetBool("_sword_contact",false);
     spawnArgs.SetBool("_sword_lunge",lunge);spawnArgs.SetBool("_sword_playPending",true);
     spawnArgs.SetInt("_sword_variant",spawnArgs.GetInt("_sword_variant")==1 ? 2 : 1);
-    if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] begin t=%d lunge=%d target=%s\n",gameLocal.time,lunge,spawnArgs.GetString("_sword_target"));
+    if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] begin t=%d lunge=%d target=%s trace=%s distance=%.2f hostile=%d\n",gameLocal.time,lunge,spawnArgs.GetString("_sword_target"),target!=NULL ? target->GetEntityDefName() : "none",(aim.endpos-playerViewOrigin).Length(),hostile);
 }
 
 void idWeapon::ReachSwordUpdate(bool showViewModel) {
@@ -31,23 +31,28 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     const char* anim=blend!=NULL ? blend->AnimFullName() : "";
     const float age=blend!=NULL ? blend->AnimTime(gameLocal.time)*.001f : 0;
     const bool lowering=strstr(anim,"putaway")!=NULL || strstr(anim,"put_away")!=NULL;
-    const bool present=owner!=NULL && owner->health>0 && !gameLocal.inCinematic && !IsHidden() && showViewModel;
-    float power=present ? 1.0f : 0.0f;
+    const bool equipped=owner!=NULL && owner->health>0 && !IsHidden();
+    const bool present=equipped && !gameLocal.inCinematic;
+    float power=equipped ? 1.0f : 0.0f;
     if(strstr(anim,"raise")!=NULL || strstr(anim,"ready")!=NULL) power*=idMath::ClampFloat(0,1,(age-.10f)/.26f);
     if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[7]=power;
-    renderEntity.shaderParms[11]=60;
+    renderEntity.shaderParms[11]=weaponDef!=NULL ? weaponDef->dict.GetFloat("reach_weapon_fov","60") : 60;
     if(worldModel.GetEntity()!=NULL) {
         worldModel.GetEntity()->GetRenderEntity()->shaderParms[7]=power;
         worldModel.GetEntity()->UpdateVisuals();
     }
     // Use the existing serialized and lifecycle-managed weapon-light slot.
+    const float lightPower=showViewModel && !pm_thirdPerson.GetBool() && present ? power : 0;
+    const int impactAge=gameLocal.time-spawnArgs.GetInt("_sword_impactTime","-1000");
+    const float impact=impactAge>=0 && impactAge<90 ? (1-impactAge/90.0f)*lightPower : 0;
     guiLight.noShadows=true;
-    for(int i=0;i<3;++i) guiLight.lightRadius[i]=power>0 ? 100 : 0;
-    guiLight.shaderParms[SHADERPARM_RED]=.055f*power;
-    guiLight.shaderParms[SHADERPARM_GREEN]=.16f*power;
-    guiLight.shaderParms[SHADERPARM_BLUE]=.48f*power;
-    if(power<=0 && guiLightHandle!=-1) {gameRenderWorld->FreeLightDef(guiLightHandle);guiLightHandle=-1;}
+    for(int i=0;i<3;++i) guiLight.lightRadius[i]=lightPower>0 ? 100 : 0;
+    guiLight.shaderParms[SHADERPARM_RED]=.055f*lightPower+.16f*impact;
+    guiLight.shaderParms[SHADERPARM_GREEN]=.16f*lightPower+.24f*impact;
+    guiLight.shaderParms[SHADERPARM_BLUE]=.48f*lightPower+.3f*impact;
+    guiLight.shaderParms[SHADERPARM_ALPHA]=1;
+    if(lightPower<=0 && guiLightHandle!=-1) {gameRenderWorld->FreeLightDef(guiLightHandle);guiLightHandle=-1;}
     const bool swing=strstr(anim,"slash")!=NULL || strstr(anim,"lunge")!=NULL;
     if(!present || lowering || !swing || WEAPON_LOWERWEAPON) {
         if(spawnArgs.GetBool("_sword_moving")) ReachSwordStopMotion(owner);
