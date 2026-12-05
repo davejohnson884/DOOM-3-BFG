@@ -169,7 +169,7 @@ def extend(changed,replace):
  changed[f]=s
  f='neo/renderer/Image_intrinsic.cpp';s=changed[f]
  anchor='\tcurrentDepthImage = ImageFromFunction( "_currentDepth", R_DepthImage );\n'
- s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_RGBA8Image_RT); // Fuel Rod isolated optical feed.\n',f)
+ s=replace(s,anchor,anchor+'    ImageFromFunction("_reachFuelScope",R_RGBA8LinearImage); // Fuel Rod isolated optical feed.\n',f)
  changed[f]=s
  # Reach opt-in weapon projection / FP optics subview. Campaign remote
  # cameras keep their existing view IDs and exact culling path.
@@ -227,4 +227,7 @@ def extend(changed,replace):
         return;
     }
 ''',f);changed[f]=s
+ f='neo/renderer/RenderBackend.cpp';s=changed[f]
+ anchor='\t\tToneMappingParameters parms;\n\t\tif( R_UseTemporalAA() )\n'
+ s=replace(s,anchor,'\t\tToneMappingParameters parms;\n        // Scope subviews do not run TAA: sample their current HDR scene, never the main-view history.\n        if( R_UseTemporalAA() && !( _viewDef->isSubview && _viewDef->renderView.viewID>0 ) )\n',f);changed[f]=s
  return changed
