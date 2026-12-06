@@ -46,7 +46,8 @@ void main(PS_IN f,out PS_OUT result) {
   float filament=0,filamentHalo=0;
   [unroll] for(int k=0;k<3;k++) {
    float path=.5+(k-1)*.14+.20*ElectricBend(uv.x,t*(11+k),k*7.3);
-   float d=abs(uv.y-path),width=max(fwidth(uv.y)*.7,.0015);
+   float signedFilament=uv.y-path;
+   float d=abs(signedFilament),width=max(fwidth(signedFilament)*.75,.0015);
    float travel=frac(t*(1.8+k*.31)+k*.37),envelope=exp(-pow((uv.x-(.06+travel*.70))/.22,2));
    envelope*=exp(-radius*radius*2.5);
    float pulse=.30+.70*PlasmaNoise(float2(t*23,k*4.7));
@@ -66,7 +67,8 @@ void main(PS_IN f,out PS_OUT result) {
    float phase=frac(t*speed*(.62+k*.13)+k*.277),center=.08+phase*.86;
    float2 boltNoise=FlowNoise(float2(across,uv.x*3+k*.19),t,speed);
    float bend=((boltNoise.x-boltNoise.y)*.014+.022*ElectricBend(across,t*(13+k),k*8.17))*sin(across*3.14159265);
-   float d=abs(uv.x-center-bend),width=max(fwidth(uv.x)*.65,.0007);
+   float signedArc=uv.x-center-bend;
+   float d=abs(signedArc),width=max(fwidth(signedArc)*.75,.0007);
    float envelope=pow(sin(phase*3.14159265),.7)*(.28+.72*PlasmaNoise(float2(t*21,k*5.3)));
    float active=exp(-pow(d/width,2))*envelope;
    float branchDistance=abs(uv.x-center-bend-(across-.35)*.048);
