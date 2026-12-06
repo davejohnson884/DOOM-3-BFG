@@ -33,17 +33,48 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     const bool lowering=strstr(anim,"putaway")!=NULL || strstr(anim,"put_away")!=NULL;
     const bool equipped=owner!=NULL && owner->health>0 && !IsHidden();
     const bool present=equipped && !gameLocal.inCinematic;
-    float power=equipped ? 1.0f : 0.0f;
-    if(strstr(anim,"raise")!=NULL || strstr(anim,"ready")!=NULL) power*=idMath::ClampFloat(0,1,(age-.10f)/.26f);
+    // Remove the shared rifle's script-only anchor, leaving every source arm,
+    // finger and hilt transform intact. Player.cpp applies this weapon's pose.
+    const jointHandle_t root=animator.GetJointHandle("origin");
+    if(root!=INVALID_JOINT) animator.ClearJoint(root);
+    if(weaponDef!=NULL) spawnArgs.SetVector("reach_view_offset",weaponDef->dict.GetVector("reach_view_offset"));
+    const float ignitionAge=MS2SEC(gameLocal.time-spawnArgs.GetInt("_sword_ignitionStart","-10000"));
+    const bool initial=spawnArgs.GetBool("_sword_ignitionInitial");
+    const float delay=initial ? .45f : .10f;
+    const float duration=initial ? .40f : .28f;
+    float power=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/duration) : 0;
     if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[7]=power;
+    renderEntity.shaderParms[8]=0;
+    renderEntity.shaderParms[9]=equipped ? 1 : 0;
+    if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.0f && gameLocal.isNewFrame)
+        gameLocal.Printf("[ReachSwordVisual] draw initial=%d age=%.3f extension=%.3f\n",initial,ignitionAge,power);
+    // A short shower at the exposed hilt precedes the travelling plasma front.
+    // The saved start timestamp also prevents retriggering this burst on load.
+    if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
+       ignitionAge>=.40f && ignitionAge<.68f && gameLocal.isNewFrame) {
+        int emit=spawnArgs.GetInt("_sword_ignitionEmit");
+        if(emit==0) {emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);}
+        idVec3 origin;idMat3 axis;GetGlobalJointTransform(true,flashJointView,origin,axis);
+        const renderView_t* view=owner->GetRenderView();
+        if(view!=NULL) {
+            const float scale=ReachMuzzle::WorldSmokeScale(weaponDef->dict.GetFloat("reach_weapon_fov","60"),view->fov_y);
+            const idVec3 delta=origin-playerViewOrigin;
+            origin=playerViewOrigin+(delta*playerViewAxis[0])*playerViewAxis[0]+
+                scale*((delta*playerViewAxis[1])*playerViewAxis[1]+(delta*playerViewAxis[2])*playerViewAxis[2]);
+        }
+        const idDeclParticle* sparks=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_ignition.prt"));
+        gameLocal.smokeParticles->EmitSmoke(sparks,emit,.37f,origin,axis,timeGroup);
+    }
     renderEntity.shaderParms[11]=weaponDef!=NULL ? weaponDef->dict.GetFloat("reach_weapon_fov","60") : 60;
     if(worldModel.GetEntity()!=NULL) {
         worldModel.GetEntity()->GetRenderEntity()->shaderParms[7]=power;
+        worldModel.GetEntity()->GetRenderEntity()->shaderParms[9]=equipped ? 1 : 0;
         worldModel.GetEntity()->UpdateVisuals();
     }
     // Use the existing serialized and lifecycle-managed weapon-light slot.
-    const float lightPower=showViewModel && !pm_thirdPerson.GetBool() && present ? power : 0;
+    const float ignitionPulse=ignitionAge>=delay && ignitionAge<delay+.1f ? .22f*(1-(ignitionAge-delay)/.1f) : 0;
+    const float lightPower=showViewModel && !pm_thirdPerson.GetBool() && present ? power*.65f+ignitionPulse : 0;
     const int impactAge=gameLocal.time-spawnArgs.GetInt("_sword_impactTime","-1000");
     const float impact=impactAge>=0 && impactAge<90 ? (1-impactAge/90.0f)*lightPower : 0;
     guiLight.noShadows=true;

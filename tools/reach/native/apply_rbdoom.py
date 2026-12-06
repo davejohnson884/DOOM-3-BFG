@@ -442,6 +442,8 @@ static bool R_ReachProjectionEligible( const renderEntity_t& ent, const viewDef_
     changed=soulcube_extend(changed,replace)
     from sword_support import extend as sword_extend
     changed=sword_extend(changed,replace)
+    from sword_visual_support import extend as sword_visual_extend, install as sword_visual_install
+    changed=sword_visual_extend(changed,replace)
     # Validate all changes before touching the source checkout.
     for path in paths:
         if changed[path] == original[path] or MARKER not in changed[path]:
@@ -455,6 +457,7 @@ static bool R_ReachProjectionEligible( const renderEntity_t& ent, const viewDef_
     (root/'neo/d3xp/ReachM37Handling.h').write_bytes((ROOT/'ReachM37Handling.h').read_bytes())
     (root/'neo/framework/ReachEffectMotion.h').write_bytes((ROOT/'ReachEffectMotion.h').read_bytes())
     surface_install(root,ROOT)
+    sword_visual_install(root,ROOT)
     (root/'neo/d3xp/ReachM319Policy.h').write_bytes((ROOT/'M319Policy.h').read_bytes())
     (root/'neo/d3xp/ReachFuelRodPolicy.h').write_bytes((ROOT/'FuelRodPolicy.h').read_bytes())
     (root/'neo/d3xp/ReachSwordPolicy.h').write_bytes((ROOT/'SwordPolicy.h').read_bytes())
