@@ -13,8 +13,8 @@ float filament(float2 uv,float t,float seed) {
  float path=seed*.173+offset*.12+.025*sin(uv.x*37+t*2+seed);
  float d=abs(frac(uv.y-path+.5)-.5);
  float width=max(fwidth(uv.y)*.75,.0012);
- float line=1-smoothstep(width,width*2.3,d);
- return line*smoothstep(.02,.14,uv.x)*(1-.5*noise(float2(uv.x*11,t*6+seed)));
+ float energyLine=1-smoothstep(width,width*2.3,d);
+ return energyLine*smoothstep(.02,.14,uv.x)*(1-.5*noise(float2(uv.x*11,t*6+seed)));
 }
 void main(PS_IN f,out PS_OUT result) {
  float extension=saturate(rpUser0.x),t=rpUser0.y,presence=saturate(rpUser0.z);

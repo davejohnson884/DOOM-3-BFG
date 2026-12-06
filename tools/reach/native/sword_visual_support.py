@@ -10,13 +10,13 @@ def extend(changed,replace):
                     const bool skinned=surf->jointCache!=0;
                     idList<shaderMacro_t> macros={ {"USE_GPU_SKINNING",skinned ? "1" : "0"} };
                     const int vertex=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_VERTEX,skinned ? "_skinned" : "",macros,false,LAYOUT_DRAW_VERT);
-                    const int pixel=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_FRAGMENT,"",{},false,LAYOUT_DRAW_VERT);
+                    const int pixel=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_FRAGMENT,"",{ {"USE_GPU_SKINNING","0"} },false,LAYOUT_DRAW_VERT);
                     surfaceProgram=renderProgManager.FindProgram("reach_sword_plasma_r2",vertex,pixel,skinned ? BINDING_LAYOUT_DEFAULT_SKINNED : BINDING_LAYOUT_DEFAULT);
                 }
 '''+anchor,f);changed[f]=s
  f='neo/shaders/shaders.cfg';s=changed[f]
  s+='\n// Reach opt-in weapon projection / length-revealed Sword plasma, CPU and GPU skinning.\n'
- s+='reach_sword_plasma_r2.vs.hlsl -T vs -D USE_GPU_SKINNING={0,1}\nreach_sword_plasma_r2.ps.hlsl -T ps\n'
+ s+='reach_sword_plasma_r2.vs.hlsl -T vs -D USE_GPU_SKINNING={0,1}\nreach_sword_plasma_r2.ps.hlsl -T ps -D USE_GPU_SKINNING=0\n'
  changed[f]=s
  f='neo/renderer/Image_load.cpp';s=changed[f]
  anchor='                    opts.gammaMips=false;\n                    opts.format=FMT_BC7;\n                }\n'
