@@ -120,13 +120,15 @@ void idWeapon::ReachSwordIgnitionEffects(bool showViewModel) {
     // The exposed hilt sparks only once activation begins, with the plasma front.
     // The saved start timestamp also prevents retriggering this burst on load.
     if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
-       ignitionAge>=.45f && ignitionAge<.70f && gameLocal.isNewFrame) {
+       ignitionAge>=.45f && ignitionAge<.70f && renderEntity.shaderParms[7]>.001f && gameLocal.isNewFrame) {
         int emit=spawnArgs.GetInt("_sword_ignitionEmit");
         if(emit==0) {
             emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);
             if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSwordIgnition] start age=%.3f extension=%.3f\n",ignitionAge,renderEntity.shaderParms[7]);
         }
         idVec3 origin;idMat3 axis;GetGlobalJointTransform(true,barrelJointView,origin,axis);
+        // Particle cones use local Z; the source hilt marker points along X.
+        const idMat3 handleAxis=axis;axis[0]=handleAxis[1];axis[1]=handleAxis[2];axis[2]=handleAxis[0];
         const renderView_t* view=owner->GetRenderView();
         if(view!=NULL) {
             const float scale=ReachMuzzle::WorldSmokeScale(weaponDef->dict.GetFloat("reach_weapon_fov","60"),view->fov_y);

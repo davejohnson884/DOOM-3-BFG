@@ -48,6 +48,7 @@ void main(PS_IN f,out PS_OUT result) {
    float path=.5+(k-1)*.14+.20*ElectricBend(uv.x,t*(11+k),k*7.3);
    float d=abs(uv.y-path),width=max(fwidth(uv.y)*.7,.0015);
    float travel=frac(t*(1.8+k*.31)+k*.37),envelope=exp(-pow((uv.x-(.06+travel*.70))/.22,2));
+   envelope*=exp(-radius*radius*2.5);
    float pulse=.30+.70*PlasmaNoise(float2(t*23,k*4.7));
    filament+=exp(-pow(d/width,2))*envelope*pulse;
    filamentHalo+=exp(-pow(d/(width*3.8),2))*envelope*pulse;
@@ -90,7 +91,7 @@ void main(PS_IN f,out PS_OUT result) {
   float profile=field.r,rim=field.g;
   float grazing=pow(saturate(1-abs(dot(normalize(f.normal),normalize(f.eye)))),2);
   float density=saturate(profile*.9+.18+.22*n.x*n.y),root=smoothstep(.02,.65,uv.x);
-  float3 plasmaColor=lerp(float3(.10,.12,.74),float3(.26,.59,1),saturate(root*.7+profile*.55));
+  float3 plasmaColor=lerp(float3(.09,.10,.70),float3(.15,.43,1),saturate(root*.7+profile*.55));
   float bulk=(.16+profile*.88)*(.75+.5*n.x*n.y);
   radiance=plasmaColor*bulk*rpUser1.x;
   radiance+=float3(.55,.8,1)*(flowing*.5+.1*fine)*density*rpUser1.z;
