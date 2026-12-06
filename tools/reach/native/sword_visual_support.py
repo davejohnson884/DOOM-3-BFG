@@ -9,7 +9,7 @@ def extend(changed,replace):
                 if(!surf->space->isGuiSurface && !idStr::Icmpn(shader->GetName(),"reach/energy_sword/plasma_r2",sizeof("reach/energy_sword/plasma_r2")-1)) {
                     const bool skinned=surf->jointCache!=0;
                     idList<shaderMacro_t> macros={ {"USE_GPU_SKINNING",skinned ? "1" : "0"} };
-                    const int vertex=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_VERTEX,skinned ? "_skinned" : "",macros,false,LAYOUT_DRAW_VERT);
+                    const int vertex=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_VERTEX,skinned ? "_skinned" : "_cpu",macros,false,LAYOUT_DRAW_VERT);
                     const int pixel=renderProgManager.FindShader("reach_sword_plasma_r2",SHADER_STAGE_FRAGMENT,"",{ {"USE_GPU_SKINNING","0"} },false,LAYOUT_DRAW_VERT);
                     surfaceProgram=renderProgManager.FindProgram("reach_sword_plasma_r2",vertex,pixel,skinned ? BINDING_LAYOUT_DEFAULT_SKINNED : BINDING_LAYOUT_DEFAULT);
                 }

@@ -30,10 +30,10 @@ void main(PS_IN f,out PS_OUT result) {
  float active=1-step(.995,extension);
  float front=exp(-pow((extension-f.uv.x)/.018,2))*active;
  float body=(.028+.065*veil)*field.b;
- float3 color=float3(.055,.18,.65)*body+float3(.36,.67,1.0)*edge*.92;
- color+=float3(.35,.63,1.0)*arcs*.57+float3(.8,.88,1.0)*front*1.6;
+ float3 color=float3(.055,.18,.65)*body*rpUser1.z+float3(.36,.67,1.0)*edge*rpUser1.x;
+ color+=float3(.35,.63,1.0)*arcs*rpUser1.y+float3(.8,.88,1.0)*front*rpUser1.w;
  color+=float3(.12,.075,.3)*field.g*veil*.1;
  float coverage=saturate(body*.12+edge*.22+arcs*.15+front*.24)*presence;
  // Premultiplied HDR energy: no opaque depth prepass, no solid white interior.
- result.color=float4(color*presence,coverage);
+ result.color=float4(color*presence*rpUser2.xyz,coverage*rpUser2.w);
 }
