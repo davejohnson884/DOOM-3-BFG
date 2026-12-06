@@ -45,13 +45,15 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     float power=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/duration) : 0;
     if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[7]=power;
-    renderEntity.shaderParms[8]=0;
+    renderEntity.shaderParms[8]=equipped ? idMath::ClampFloat(0,1,(ignitionAge-(delay-.13f))/.18f) : 0;
+    if(lowering) renderEntity.shaderParms[8]*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[9]=equipped ? 1 : 0;
     if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.0f && gameLocal.isNewFrame)
         gameLocal.Printf("[ReachSwordVisual] draw initial=%d age=%.3f extension=%.3f\n",initial,ignitionAge,power);
     renderEntity.shaderParms[11]=weaponDef!=NULL ? weaponDef->dict.GetFloat("reach_weapon_fov","60") : 60;
     if(worldModel.GetEntity()!=NULL) {
         worldModel.GetEntity()->GetRenderEntity()->shaderParms[7]=power;
+        worldModel.GetEntity()->GetRenderEntity()->shaderParms[8]=renderEntity.shaderParms[8];
         worldModel.GetEntity()->GetRenderEntity()->shaderParms[9]=equipped ? 1 : 0;
         worldModel.GetEntity()->UpdateVisuals();
     }
@@ -62,9 +64,9 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     const float impact=impactAge>=0 && impactAge<90 ? (1-impactAge/90.0f)*lightPower : 0;
     guiLight.noShadows=true;
     for(int i=0;i<3;++i) guiLight.lightRadius[i]=lightPower>0 ? 100 : 0;
-    guiLight.shaderParms[SHADERPARM_RED]=.055f*lightPower+.16f*impact;
-    guiLight.shaderParms[SHADERPARM_GREEN]=.16f*lightPower+.24f*impact;
-    guiLight.shaderParms[SHADERPARM_BLUE]=.48f*lightPower+.3f*impact;
+    guiLight.shaderParms[SHADERPARM_RED]= .16f*lightPower+.16f*impact;
+    guiLight.shaderParms[SHADERPARM_GREEN]= .32f*lightPower+.24f*impact;
+    guiLight.shaderParms[SHADERPARM_BLUE]= .95f*lightPower+.3f*impact;
     guiLight.shaderParms[SHADERPARM_ALPHA]=1;
     if(lightPower<=0 && guiLightHandle!=-1) {gameRenderWorld->FreeLightDef(guiLightHandle);guiLightHandle=-1;}
     const bool swing=strstr(anim,"slash")!=NULL || strstr(anim,"lunge")!=NULL;

@@ -39,6 +39,13 @@ def extend(changed,replace):
     }
 ''',f);changed[f]=s
  s=changed['neo/d3xp/Weapon.cpp'];changed['neo/d3xp/Weapon.cpp']=replace(s,'\t// update animation\n\tUpdateAnimation();\n','\t// update animation\n\tUpdateAnimation();\n    ReachSwordIgnitionEffects(showViewModel);\n','neo/d3xp/Weapon.cpp')
+ f='neo/d3xp/Weapon.cpp';s=changed[f]
+ anchor='\t\tGetGlobalJointTransform( true, guiLightJointView, guiLight.origin, guiLight.axis );\n'
+ s=replace(s,anchor,anchor+'''        if(spawnArgs.GetBool("reach_energy_sword")) {
+            idVec3 hilt;idMat3 hiltAxis;GetGlobalJointTransform(true,barrelJointView,hilt,hiltAxis);
+            guiLight.origin=hilt+(guiLight.origin-hilt)*(.12f+.53f*renderEntity.shaderParms[7]);
+        }
+''',f);changed[f]=s
  return changed
 
 def install(root,source):
