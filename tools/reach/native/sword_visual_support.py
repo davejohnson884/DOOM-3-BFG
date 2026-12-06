@@ -31,11 +31,10 @@ def extend(changed,replace):
  f='neo/d3xp/Weapon.cpp';s=changed[f]
  anchor='void idWeapon::Event_PlayAnim( int channel, const char* animname )\n{\n'
  s=replace(s,anchor,anchor+'''    if(!common->IsMultiplayer() && spawnArgs.GetBool("reach_energy_sword") && channel==ANIMCHANNEL_ALL && idStr::Cmp(animname,"raise")==0) {
-        const bool initial=owner!=NULL && !owner->spawnArgs.GetBool("_reach_swordSeen");
-        if(owner!=NULL) owner->spawnArgs.SetBool("_reach_swordSeen",true);
-        if(initial) animname="raise_initial";
+        // Always use the exposed-hilt draw and its matching ignition sequence.
+        animname="raise_initial";
         spawnArgs.SetInt("_sword_ignitionStart",gameLocal.time);
-        spawnArgs.SetBool("_sword_ignitionInitial",initial);
+        spawnArgs.SetBool("_sword_ignitionInitial",true);
         spawnArgs.SetInt("_sword_ignitionEmit",0);
     }
 ''',f);changed[f]=s
@@ -44,3 +43,4 @@ def extend(changed,replace):
 
 def install(root,source):
  for n in SHADERS:(Path(root)/'neo/shaders'/n).write_bytes((Path(source)/n).read_bytes())
+
