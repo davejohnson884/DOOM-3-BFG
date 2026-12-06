@@ -46,7 +46,8 @@ void main(PS_IN f,out PS_OUT result) {
   float across=field.g,arcEnergy=0,arcHalo=0;
   [unroll] for(int k=0;k<3;k++) {
    float phase=frac(t*speed*.65+k*.337),center=.10+phase*.84;
-   float bend=(PlasmaNoise(float2(across*13+k*3,t*11))-.5)*.018;
+   float2 boltNoise=FlowNoise(float2(across,uv.x*3+k*.19),t,speed);
+   float bend=(boltNoise.x-boltNoise.y)*.014;
    float d=abs(uv.x-center-bend),width=max(fwidth(uv.x)*.65,.0007);
    float envelope=pow(sin(phase*3.14159265),.7);
    float active=exp(-pow(d/width,2))*envelope;
@@ -68,7 +69,7 @@ void main(PS_IN f,out PS_OUT result) {
   float flowing=pow(saturate(1-abs(n.x-n.y)*3.8),3);
   float fine=PlasmaNoise(uv*float2(47,23)+float2(-t*speed*11,0));
   float profile=field.r,rim=field.g;
-  float grazing=pow(1-abs(dot(normalize(f.normal),normalize(f.eye))),2);
+  float grazing=pow(saturate(1-abs(dot(normalize(f.normal),normalize(f.eye)))),2);
   float density=saturate(profile*.9+.18+.22*n.x*n.y),root=smoothstep(.02,.65,uv.x);
   float3 plasmaColor=lerp(float3(.16,.19,.8),float3(.60,.85,1),saturate(root*.7+profile*.55));
   float bulk=(.16+profile*.88)*(.75+.5*n.x*n.y);
