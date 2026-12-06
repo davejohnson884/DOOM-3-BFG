@@ -23,13 +23,13 @@ void main(PS_IN f,out PS_OUT result) {
   float3 palette=field.r*float3(.180392,.341176,1)+field.g*float3(.121569,.396078,1)+field.b*float3(.121569,.149020,1);
   float mask=max(field.r,max(field.g,field.b));
   float turbulence=PlasmaField.Sample(PlasmaSampler,frac(uv*float2(3,2)+float2(-t*.28,0))).a;
-  float breathing=.95+.05*sin(t*3.1+uv.x*5);float energy=saturate(rpUser4.x)*presence;
+  float breathing=.95+.05*sin(t*3.1+uv.x*5);float energy=saturate(rpUser2.w)*presence;
   radiance=palette*rpUser1.x*(.72+.48*turbulence)*breathing;
   radiance+=float3(.45,.65,1)*pow(mask,3)*pow(turbulence,5)*rpUser1.y;
   radiance*=energy;opacity=mask*.3*energy;
  } else if(mode>1.5 && mode<2.5) {
   // Soft, crossed patches follow the source fx_handleflare locations.
-  float energy=saturate(rpUser4.x);clip(energy-.001);
+  float energy=saturate(rpUser2.w);clip(energy-.001);
   float2 q=(uv-float2(.18,.5))*float2(4,2.4);float2 n=FlowNoise(uv,t,speed);
   float radius=length(q),angle=atan2(q.y,q.x);
   float jagged=radius-.7-.11*(PlasmaNoise(float2(angle*4,t*5))-.5);
