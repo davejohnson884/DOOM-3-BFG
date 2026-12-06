@@ -45,7 +45,7 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     float power=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/duration) : 0;
     if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[7]=power;
-    renderEntity.shaderParms[8]=equipped ? idMath::ClampFloat(0,1,(ignitionAge-(delay-.13f))/.18f) : 0;
+    renderEntity.shaderParms[8]=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/.07f) : 0;
     if(lowering) renderEntity.shaderParms[8]*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[9]=equipped ? 1 : 0;
     if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.0f && gameLocal.isNewFrame)
@@ -117,12 +117,15 @@ void idWeapon::ReachSwordIgnitionEffects(bool showViewModel) {
     const bool initial=spawnArgs.GetBool("_sword_ignitionInitial");
     const bool present=owner->health>0 && !IsHidden() && !gameLocal.inCinematic;
     const float ignitionAge=MS2SEC(gameLocal.time-spawnArgs.GetInt("_sword_ignitionStart","-10000"));
-    // A short shower at the exposed hilt precedes the travelling plasma front.
+    // The exposed hilt sparks only once activation begins, with the plasma front.
     // The saved start timestamp also prevents retriggering this burst on load.
     if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
-       ignitionAge>=.40f && ignitionAge<.68f && gameLocal.isNewFrame) {
+       ignitionAge>=.45f && ignitionAge<.70f && gameLocal.isNewFrame) {
         int emit=spawnArgs.GetInt("_sword_ignitionEmit");
-        if(emit==0) {emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);}
+        if(emit==0) {
+            emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);
+            if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSwordIgnition] start age=%.3f extension=%.3f\n",ignitionAge,renderEntity.shaderParms[7]);
+        }
         idVec3 origin;idMat3 axis;GetGlobalJointTransform(true,barrelJointView,origin,axis);
         const renderView_t* view=owner->GetRenderView();
         if(view!=NULL) {

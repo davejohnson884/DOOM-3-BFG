@@ -7,6 +7,14 @@ struct PS_IN {float4 position:SV_Position;float2 uv:TEXCOORD0;float3 normal:TEXC
 struct PS_OUT {float4 color:SV_Target0;};
 float PlasmaHash(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
 float PlasmaNoise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(PlasmaHash(i),PlasmaHash(i+float2(1,0)),f.x),lerp(PlasmaHash(i+float2(0,1)),PlasmaHash(i+1),f.x),f.y);}
+// Rebuild a fine branching path several times per second, interpolating its
+// displacement so it writhes instead of sliding as a fixed painted ribbon.
+float ElectricBend(float distance,float clock,float seed) {
+ float frame=floor(clock),blend=smoothstep(.08,.92,frac(clock));
+ float a=PlasmaNoise(float2(distance*13+seed,frame*2.73+seed));
+ float b=PlasmaNoise(float2(distance*13+seed,(frame+1)*2.73+seed));
+ return (lerp(a,b,blend)*2-1)+.3*sin(distance*51-clock*3.7+seed);
+}
 float2 FlowNoise(float2 uv,float t,float speed) {
  // U is hilt-to-tip distance: negative sampling time transports details upward.
  float2 a=frac(uv*float2(4,2)+float2(-t*speed,.07*sin(t*.43)));
@@ -29,29 +37,40 @@ void main(PS_IN f,out PS_OUT result) {
   radiance*=energy;opacity=mask*.3*energy;
  } else if(mode>1.5 && mode<2.5) {
   // Soft, crossed patches follow the source fx_handleflare locations.
-  float energy=saturate(rpUser2.w);clip(energy-.001);
+  float energy=saturate(rpUser2.w)*smoothstep(.001,.055,extension);clip(energy-.001);
   float2 q=(uv-float2(.18,.5))*float2(4,2.4);float2 n=FlowNoise(uv,t,speed);
   float radius=length(q),angle=atan2(q.y,q.x);
-  float jagged=radius-.7-.11*(PlasmaNoise(float2(angle*4,t*5))-.5);
+  float jagged=radius-(.58+.10*sin(t*7.7))-.16*ElectricBend(angle*.16,t*15,2.3);
   float aa=max(fwidth(radius),.012);
-  float corona=exp(-pow(jagged/(aa*1.6),2))*(.25+.75*pow(n.x,2));
+  float corona=exp(-pow(jagged/(aa*1.15),2))*(.12+.88*pow(PlasmaNoise(float2(angle*5-t*4,t*11)),2));
+  float filament=0,filamentHalo=0;
+  [unroll] for(int k=0;k<3;k++) {
+   float path=.5+(k-1)*.14+.20*ElectricBend(uv.x,t*(11+k),k*7.3);
+   float d=abs(uv.y-path),width=max(fwidth(uv.y)*.7,.0015);
+   float travel=frac(t*(1.8+k*.31)+k*.37),envelope=exp(-pow((uv.x-(.06+travel*.70))/.22,2));
+   float pulse=.30+.70*PlasmaNoise(float2(t*23,k*4.7));
+   filament+=exp(-pow(d/width,2))*envelope*pulse;
+   filamentHalo+=exp(-pow(d/(width*3.8),2))*envelope*pulse;
+  }
   float wisp=pow(saturate(1-abs(n.x-n.y)*5),5)*exp(-radius*radius*1.6);
   float sheath=exp(-radius*radius*2)*(.2+.8*n.x*n.y);
   float longitudinal=smoothstep(0,.08,uv.x)*(1-smoothstep(.65,1,uv.x));
-  radiance=(float3(.12,.26,.9)*sheath*.24+float3(.5,.72,1)*(corona*.35+wisp*.55))*rpUser1.x*longitudinal*energy;
+  radiance=(float3(.10,.22,.9)*(sheath*.16+filamentHalo*.18)+float3(.55,.78,1)*(corona*.36+wisp*.30+filament*.95))*rpUser1.x*longitudinal*energy;
   opacity=(sheath*.025+wisp*.05)*longitudinal*energy;
  } else if(mode>.5 && mode<1.5) {
   // A separate surface supplies fine bridges across the empty fork.
   clip(extension-.001);clip(extension-uv.x);clip(field.r-.01);
   float across=field.g,arcEnergy=0,arcHalo=0;
-  [unroll] for(int k=0;k<3;k++) {
-   float phase=frac(t*speed*.65+k*.337),center=.10+phase*.84;
+  [unroll] for(int k=0;k<4;k++) {
+   float phase=frac(t*speed*(.62+k*.13)+k*.277),center=.08+phase*.86;
    float2 boltNoise=FlowNoise(float2(across,uv.x*3+k*.19),t,speed);
-   float bend=(boltNoise.x-boltNoise.y)*.014;
+   float bend=((boltNoise.x-boltNoise.y)*.014+.022*ElectricBend(across,t*(13+k),k*8.17))*sin(across*3.14159265);
    float d=abs(uv.x-center-bend),width=max(fwidth(uv.x)*.65,.0007);
-   float envelope=pow(sin(phase*3.14159265),.7);
+   float envelope=pow(sin(phase*3.14159265),.7)*(.28+.72*PlasmaNoise(float2(t*21,k*5.3)));
    float active=exp(-pow(d/width,2))*envelope;
-   arcEnergy+=active;arcHalo+=exp(-pow(d/(width*4),2))*envelope;
+   float branchDistance=abs(uv.x-center-bend-(across-.35)*.048);
+   float branch=exp(-pow(branchDistance/(width*.75),2))*smoothstep(.30,.40,across)*(1-smoothstep(.65,.91,across))*.45;
+   arcEnergy+=active+branch*envelope;arcHalo+=exp(-pow(d/(width*4),2))*envelope;
   }
   radiance=(float3(.5,.72,1)*arcEnergy+float3(.15,.25,.8)*arcHalo*.12)*rpUser1.x*field.r;
   opacity=saturate(arcEnergy*.12)*field.r;
@@ -71,7 +90,7 @@ void main(PS_IN f,out PS_OUT result) {
   float profile=field.r,rim=field.g;
   float grazing=pow(saturate(1-abs(dot(normalize(f.normal),normalize(f.eye)))),2);
   float density=saturate(profile*.9+.18+.22*n.x*n.y),root=smoothstep(.02,.65,uv.x);
-  float3 plasmaColor=lerp(float3(.16,.19,.8),float3(.60,.85,1),saturate(root*.7+profile*.55));
+  float3 plasmaColor=lerp(float3(.10,.12,.74),float3(.26,.59,1),saturate(root*.7+profile*.55));
   float bulk=(.16+profile*.88)*(.75+.5*n.x*n.y);
   radiance=plasmaColor*bulk*rpUser1.x;
   radiance+=float3(.55,.8,1)*(flowing*.5+.1*fine)*density*rpUser1.z;
