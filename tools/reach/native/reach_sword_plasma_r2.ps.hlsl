@@ -32,8 +32,11 @@ void main(PS_IN f,out PS_OUT result) {
  float body=(.028+.065*veil)*field.b;
  float3 color=float3(.055,.18,.65)*body*rpUser1.z+float3(.36,.67,1.0)*edge*rpUser1.x;
  color+=float3(.35,.63,1.0)*arcs*rpUser1.y+float3(.8,.88,1.0)*front*rpUser1.w;
- color+=float3(.12,.075,.3)*field.g*veil*.1;
- float coverage=saturate(body*.12+edge*.22+arcs*.15+front*.24)*presence;
+ float2 veinUV=frac(f.uv*float2(1.15,1.0)+float2(t*.027,-t*.046));
+ veinUV.y+=.012*sin(f.uv.x*23+t*1.7);
+ float veins=BladeField.Sample(BladeSampler,veinUV).g*(.45+.55*veil);
+ color+=float3(.38,.67,1.0)*veins*.8;
+ float coverage=saturate(body*.12+edge*.22+arcs*.15+veins*.08+front*.24)*presence;
  // Premultiplied HDR energy: no opaque depth prepass, no solid white interior.
  result.color=float4(color*presence*rpUser2.xyz,coverage*rpUser2.w);
 }
