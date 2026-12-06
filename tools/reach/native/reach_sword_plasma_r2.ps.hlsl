@@ -21,6 +21,11 @@ float2 FlowNoise(float2 uv,float t,float speed) {
  float2 b=frac(uv*float2(5.37,2.71)+float2(-t*speed*1.27,.12));
  return float2(PlasmaField.Sample(PlasmaSampler,a).b,PlasmaField.Sample(PlasmaSampler,b).a);
 }
+// Hilt-local emitter sockets (.1704, +/âˆ’6), not the rear-most blade tips.
+float IgnitionDistance(float2 uv) {
+ float2 p=float2(lerp(-6.86261049,43.0508245,uv.x),lerp(-10.1030901,10.1030901,uv.y));
+ return saturate(length(float2(p.x-.170401,abs(p.y)-6.0))/43.31);
+}
 void main(PS_IN f,out PS_OUT result) {
  float extension=saturate(rpUser0.x),t=rpUser0.y,presence=saturate(rpUser0.z),mode=rpUser0.w;
  clip(presence-.001);
@@ -61,32 +66,35 @@ void main(PS_IN f,out PS_OUT result) {
   opacity=(sheath*.025+wisp*.05)*longitudinal*energy;
  } else if(mode>.5 && mode<1.5) {
   // A separate surface supplies fine bridges across the empty fork.
-  clip(extension-.001);clip(extension-uv.x);clip(field.r-.01);
+  clip(extension-.92);clip(field.r-.01);
   float across=field.g,arcEnergy=0,arcHalo=0;
-  [unroll] for(int k=0;k<4;k++) {
-   float phase=frac(t*speed*(.62+k*.13)+k*.277),center=.08+phase*.86;
+  [unroll] for(int k=0;k<2;k++) {
+   float clock=t*(2.2+k*.71)+k*.43,cycle=floor(clock),phase=frac(clock);
+   float center=.19+PlasmaHash(float2(cycle,k+23))*.62;
    float2 boltNoise=FlowNoise(float2(across,uv.x*3+k*.19),t,speed);
-   float bend=((boltNoise.x-boltNoise.y)*.014+.022*ElectricBend(across,t*(13+k),k*8.17))*sin(across*3.14159265);
+   float bend=((boltNoise.x-boltNoise.y)*.002+.005*ElectricBend(across*.6,t*(10+k),k*8.17))*sin(across*3.14159265);
    float signedArc=uv.x-center-bend;
-   float d=abs(signedArc),width=max(fwidth(signedArc)*.75,.0007);
-   float envelope=pow(sin(phase*3.14159265),.7)*(.28+.72*PlasmaNoise(float2(t*21,k*5.3)));
+   float d=abs(signedArc),width=clamp(fwidth(signedArc)*.55,.00045,.0016);
+   float envelope=smoothstep(.01,.045,phase)*(1-smoothstep(.13,.25,phase));
+   envelope*=.5+.5*PlasmaNoise(float2(t*27,k*5.3));
    float active=exp(-pow(d/width,2))*envelope;
    float branchDistance=abs(uv.x-center-bend-(across-.35)*.048);
-   float branch=exp(-pow(branchDistance/(width*.75),2))*smoothstep(.30,.40,across)*(1-smoothstep(.65,.91,across))*.45;
+   float branch=exp(-pow(branchDistance/(width*.65),2))*smoothstep(.30,.40,across)*(1-smoothstep(.55,.70,across))*.18;
    arcEnergy+=active+branch*envelope;arcHalo+=exp(-pow(d/(width*4),2))*envelope;
   }
-  radiance=(float3(.5,.72,1)*arcEnergy+float3(.15,.25,.8)*arcHalo*.12)*rpUser1.x*field.r;
-  opacity=saturate(arcEnergy*.12)*field.r;
+  radiance=(float3(.5,.72,1)*arcEnergy+float3(.15,.25,.8)*arcHalo*.025)*rpUser1.x*field.r*.48;
+  opacity=saturate(arcEnergy*.035)*field.r;
  } else if(mode>3.5) {
   // Low-opacity silhouette sheath and a travelling ignition-front halo.
-  clip(extension-.001);float u=lerp(-.04,1.04,uv.x);
+  clip(extension-.001);float u=IgnitionDistance(float2(lerp(-.04,1.04,uv.x),lerp(-.08,1.08,uv.y)));
   float formed=1-smoothstep(extension-.005,extension+.025,u);float2 n=FlowNoise(uv,t,speed);
   float aura=field.r*(.55+.45*n.x);
   float front=exp(-pow((u-extension)/.025,2))*(1-step(.995,extension))*field.g;
   radiance=(float3(.12,.3,1)*aura+float3(.55,.8,1)*front*.75)*rpUser1.x*formed;
   opacity=(aura*.015+front*.025)*formed;
  } else {
-  clip(extension-.0001);clip(extension-uv.x);
+  float ignition=IgnitionDistance(uv);
+  clip(extension-.0001);clip(extension-ignition);
   float2 n=FlowNoise(uv,t,speed);
   float flowing=pow(saturate(1-abs(n.x-n.y)*3.8),3);
   float fine=PlasmaNoise(uv*float2(47,23)+float2(-t*speed*11,0));
@@ -98,7 +106,7 @@ void main(PS_IN f,out PS_OUT result) {
   radiance=plasmaColor*bulk*rpUser1.x;
   radiance+=float3(.55,.8,1)*(flowing*.5+.1*fine)*density*rpUser1.z;
   radiance+=float3(.58,.82,1)*rim*(.9+.2*fine+grazing*.3)*rpUser1.y;
-  float front=exp(-pow((extension-uv.x)/.018,2))*(1-step(.995,extension));
+  float front=exp(-pow((extension-ignition)/.018,2))*(1-step(.995,extension));
   radiance+=float3(.8,.9,1)*front*2.5;
   opacity=saturate((.22+profile*.62+flowing*.14)*rpUser1.w+rim*.1);
  }

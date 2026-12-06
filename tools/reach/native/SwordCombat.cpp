@@ -10,6 +10,12 @@ static void ReachSwordStopMotion(idPlayer* player) {
 void idWeapon::ReachSwordBeginAttack() {
     if(owner==NULL || owner->health<=0 || common->IsMultiplayer() || gameLocal.inCinematic ||
        gameLocal.time<spawnArgs.GetInt("_sword_nextAttack")) return;
+    // An early attack interrupts inspection; its existing contact timing stays responsive.
+    const int activationStart=spawnArgs.GetInt("_sword_ignitionStart","-10000");
+    if(spawnArgs.GetBool("_sword_ignitionInitial") && gameLocal.time-activationStart<800) {
+        spawnArgs.SetInt("_sword_ignitionStart",gameLocal.time-1000);
+        StartSoundShader(declManager->FindSound("reach_sword_activate"),SND_CHANNEL_WEAPON,0,false,NULL);
+    }
     trace_t aim;
     gameLocal.clip.TracePoint(aim,playerViewOrigin,playerViewOrigin+playerViewAxis[0]*ReachSword::LungeRange,MASK_SHOT_RENDERMODEL,owner);
     idEntity* target=aim.fraction<1 ? gameLocal.GetTraceEntity(aim) : NULL;
@@ -40,7 +46,7 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     if(weaponDef!=NULL) spawnArgs.SetVector("reach_view_offset",weaponDef->dict.GetVector("reach_view_offset"));
     const float ignitionAge=MS2SEC(gameLocal.time-spawnArgs.GetInt("_sword_ignitionStart","-10000"));
     const bool initial=spawnArgs.GetBool("_sword_ignitionInitial");
-    const float delay=initial ? .45f : .10f;
+    const float delay=initial ? .80f : .10f;
     const float duration=initial ? .40f : .28f;
     float power=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/duration) : 0;
     if(lowering) power*=idMath::ClampFloat(0,1,1-age/.23f);
@@ -48,7 +54,7 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     renderEntity.shaderParms[8]=equipped ? idMath::ClampFloat(0,1,(ignitionAge-delay)/.07f) : 0;
     if(lowering) renderEntity.shaderParms[8]*=idMath::ClampFloat(0,1,1-age/.23f);
     renderEntity.shaderParms[9]=equipped ? 1 : 0;
-    if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.0f && gameLocal.isNewFrame)
+    if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.35f && gameLocal.isNewFrame)
         gameLocal.Printf("[ReachSwordVisual] draw initial=%d age=%.3f extension=%.3f\n",initial,ignitionAge,power);
     renderEntity.shaderParms[11]=weaponDef!=NULL ? weaponDef->dict.GetFloat("reach_weapon_fov","60") : 60;
     if(worldModel.GetEntity()!=NULL) {
@@ -117,10 +123,25 @@ void idWeapon::ReachSwordIgnitionEffects(bool showViewModel) {
     const bool initial=spawnArgs.GetBool("_sword_ignitionInitial");
     const bool present=owner->health>0 && !IsHidden() && !gameLocal.inCinematic;
     const float ignitionAge=MS2SEC(gameLocal.time-spawnArgs.GetInt("_sword_ignitionStart","-10000"));
+    auto emitAtFlare=[&](const idDeclParticle* particle,int start,int side,float seed) {
+        idVec3 flare;idMat3 hiltAxis;GetGlobalJointTransform(true,barrelJointView,flare,hiltAxis);
+        // Owned fx_handleflare sockets relative to the existing fx_handle joint.
+        flare+=hiltAxis*idVec3(-1.7948035f,0,side*6.0f);
+        const idVec3 direction=hiltAxis[0]*.98480775f+hiltAxis[2]*(side*.17364818f);
+        const idMat3 forward=direction.ToMat3();idMat3 flareAxis;
+        flareAxis[0]=forward[1];flareAxis[1]=forward[2];flareAxis[2]=forward[0];
+        const renderView_t* view=owner->GetRenderView();
+        if(view!=NULL) {
+            const float scale=ReachMuzzle::WorldSmokeScale(weaponDef->dict.GetFloat("reach_weapon_fov","60"),view->fov_y);
+            const idVec3 delta=flare-playerViewOrigin;
+            flare=playerViewOrigin+(delta*playerViewAxis[0])*playerViewAxis[0]+scale*((delta*playerViewAxis[1])*playerViewAxis[1]+(delta*playerViewAxis[2])*playerViewAxis[2]);
+        }
+        gameLocal.smokeParticles->EmitSmoke(particle,start,seed,flare,flareAxis,timeGroup);
+    };
     // The exposed hilt sparks only once activation begins, with the plasma front.
     // The saved start timestamp also prevents retriggering this burst on load.
     if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
-       ignitionAge>=.45f && ignitionAge<.70f && renderEntity.shaderParms[7]>.001f && gameLocal.isNewFrame) {
+       ignitionAge>=.80f && ignitionAge<1.05f && renderEntity.shaderParms[7]>.001f && gameLocal.isNewFrame) {
         int emit=spawnArgs.GetInt("_sword_ignitionEmit");
         if(emit==0) {
             emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);
@@ -138,5 +159,17 @@ void idWeapon::ReachSwordIgnitionEffects(bool showViewModel) {
         }
         const idDeclParticle* sparks=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_ignition.prt"));
         gameLocal.smokeParticles->EmitSmoke(sparks,emit,.37f,origin,axis,timeGroup);
+        const idDeclParticle* flares=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_emitter_ignition.prt"));
+        emitAtFlare(flares,emit,-1,.21f);emitAtFlare(flares,emit,1,.73f);
+    }
+    if(present && showViewModel && !pm_thirdPerson.GetBool() && renderEntity.shaderParms[7]>.99f && ignitionAge>1.25f && gameLocal.isNewFrame) {
+        const idDeclParticle* motes=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_emitter_motes.prt"));
+        const int base=spawnArgs.GetInt("_sword_ignitionStart")+1250;
+        for(int i=0;i<2;++i) {
+            const int elapsed=gameLocal.time-base-i*180,period=i==0 ? 910 : 1270;
+            if(elapsed<0 || elapsed%period>=180) continue;
+            const int cycle=elapsed/period;
+            emitAtFlare(motes,base+i*180+cycle*period,i==0 ? -1 : 1,.13f+.01f*((cycle*17+i*31)%70));
+        }
     }
 }
