@@ -49,23 +49,6 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
     renderEntity.shaderParms[9]=equipped ? 1 : 0;
     if(g_debugWeapon.GetBool() && ignitionAge>=0 && ignitionAge<1.0f && gameLocal.isNewFrame)
         gameLocal.Printf("[ReachSwordVisual] draw initial=%d age=%.3f extension=%.3f\n",initial,ignitionAge,power);
-    // A short shower at the exposed hilt precedes the travelling plasma front.
-    // The saved start timestamp also prevents retriggering this burst on load.
-    if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
-       ignitionAge>=.40f && ignitionAge<.68f && gameLocal.isNewFrame) {
-        int emit=spawnArgs.GetInt("_sword_ignitionEmit");
-        if(emit==0) {emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);}
-        idVec3 origin;idMat3 axis;GetGlobalJointTransform(true,flashJointView,origin,axis);
-        const renderView_t* view=owner->GetRenderView();
-        if(view!=NULL) {
-            const float scale=ReachMuzzle::WorldSmokeScale(weaponDef->dict.GetFloat("reach_weapon_fov","60"),view->fov_y);
-            const idVec3 delta=origin-playerViewOrigin;
-            origin=playerViewOrigin+(delta*playerViewAxis[0])*playerViewAxis[0]+
-                scale*((delta*playerViewAxis[1])*playerViewAxis[1]+(delta*playerViewAxis[2])*playerViewAxis[2]);
-        }
-        const idDeclParticle* sparks=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_ignition.prt"));
-        gameLocal.smokeParticles->EmitSmoke(sparks,emit,.37f,origin,axis,timeGroup);
-    }
     renderEntity.shaderParms[11]=weaponDef!=NULL ? weaponDef->dict.GetFloat("reach_weapon_fov","60") : 60;
     if(worldModel.GetEntity()!=NULL) {
         worldModel.GetEntity()->GetRenderEntity()->shaderParms[7]=power;
@@ -121,5 +104,32 @@ void idWeapon::ReachSwordUpdate(bool showViewModel) {
         spawnArgs.SetBool("_sword_moving",false);
         Event_Melee();spawnArgs.SetBool("_sword_contact",false);
         if(g_debugWeapon.GetBool()) gameLocal.Printf("[ReachSword] contact t=%d age=%d\n",gameLocal.time,elapsed);
+    }
+}
+
+// Emit after the current hand/hilt transforms and view origin have been updated.
+// Keeping this out of the earlier gameplay update avoids a detached spark trail
+// when the initial draw moves the hand rapidly across the screen.
+void idWeapon::ReachSwordIgnitionEffects(bool showViewModel) {
+    if(!spawnArgs.GetBool("reach_energy_sword") || common->IsMultiplayer() || owner==NULL) return;
+    const bool initial=spawnArgs.GetBool("_sword_ignitionInitial");
+    const bool present=owner->health>0 && !IsHidden() && !gameLocal.inCinematic;
+    const float ignitionAge=MS2SEC(gameLocal.time-spawnArgs.GetInt("_sword_ignitionStart","-10000"));
+    // A short shower at the exposed hilt precedes the travelling plasma front.
+    // The saved start timestamp also prevents retriggering this burst on load.
+    if(initial && present && showViewModel && !pm_thirdPerson.GetBool() &&
+       ignitionAge>=.40f && ignitionAge<.68f && gameLocal.isNewFrame) {
+        int emit=spawnArgs.GetInt("_sword_ignitionEmit");
+        if(emit==0) {emit=gameLocal.time;spawnArgs.SetInt("_sword_ignitionEmit",emit);}
+        idVec3 origin;idMat3 axis;GetGlobalJointTransform(true,barrelJointView,origin,axis);
+        const renderView_t* view=owner->GetRenderView();
+        if(view!=NULL) {
+            const float scale=ReachMuzzle::WorldSmokeScale(weaponDef->dict.GetFloat("reach_weapon_fov","60"),view->fov_y);
+            const idVec3 delta=origin-playerViewOrigin;
+            origin=playerViewOrigin+(delta*playerViewAxis[0])*playerViewAxis[0]+
+                scale*((delta*playerViewAxis[1])*playerViewAxis[1]+(delta*playerViewAxis[2])*playerViewAxis[2]);
+        }
+        const idDeclParticle* sparks=static_cast<const idDeclParticle*>(declManager->FindType(DECL_PARTICLE,"reach_sword_ignition.prt"));
+        gameLocal.smokeParticles->EmitSmoke(sparks,emit,.37f,origin,axis,timeGroup);
     }
 }

@@ -27,6 +27,7 @@ def extend(changed,replace):
  f='neo/d3xp/Player.cpp';s=changed[f]
  anchor='idStr::Cmp( reachMotionWeapon->spawnArgs.GetString( "model_view" ), "viewmodel_reach_m319" ) == 0'
  s=replace(s,anchor,'( '+anchor+' || idStr::Cmp( reachMotionWeapon->spawnArgs.GetString( "model_view" ), "viewmodel_reach_energy_sword" ) == 0 )',f);changed[f]=s
+ f='neo/d3xp/Weapon.h';s=changed[f];s=replace(s,'    void ReachSwordUpdate(bool showViewModel);','    void ReachSwordUpdate(bool showViewModel);\n    void ReachSwordIgnitionEffects(bool showViewModel);',f);changed[f]=s
  f='neo/d3xp/Weapon.cpp';s=changed[f]
  anchor='void idWeapon::Event_PlayAnim( int channel, const char* animname )\n{\n'
  s=replace(s,anchor,anchor+'''    if(!common->IsMultiplayer() && spawnArgs.GetBool("reach_energy_sword") && channel==ANIMCHANNEL_ALL && idStr::Cmp(animname,"raise")==0) {
@@ -38,6 +39,7 @@ def extend(changed,replace):
         spawnArgs.SetInt("_sword_ignitionEmit",0);
     }
 ''',f);changed[f]=s
+ s=changed['neo/d3xp/Weapon.cpp'];changed['neo/d3xp/Weapon.cpp']=replace(s,'\tUpdateAnimation();\n','\tUpdateAnimation();\n    ReachSwordIgnitionEffects(showViewModel);\n','neo/d3xp/Weapon.cpp')
  return changed
 
 def install(root,source):
