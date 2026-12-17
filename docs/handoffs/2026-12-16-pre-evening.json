@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "project": "Reach Combat for RBDOOM-3-BFG",
+  "snapshot": {
+    "date": "2026-12-16",
+    "timezone": "America/Los_Angeles",
+    "cutoff": "Installed state preceding the evening investigation into native third-person Spartan animation.",
+    "branch": "reach-combat",
+    "previousRepositoryHandoff": "fa79f588e4ae834d10b8bd6e2844a549dbb7d824"
+  },
+  "installed": {
+    "revision": "Reach-Dropship-Shoulder",
+    "canonicalDirectory": "outputs/Reach-Clean-Baseline",
+    "package": "dist/reach.pk4",
+    "packageSha256": "3b783afd4db6fdd6264f88dd804440e26aaa7fd28d2633b19ae524903711dadb",
+    "packageEntries": 2352,
+    "executable": "runtime/ReachRBDoom3BFG.exe",
+    "executableSha256": "1917fb3c6a71a556e028d31bdb9f07b5840dae2092999ef5beb21f8a6b5e8268",
+    "compilerInputIdentity": "local-source:bb31b071e3374abe410310a4b6474a8f30f02df687a79dbfe4e9e5794eef5048",
+    "verification": "The read-only installed verifier matched the game package, executable, package manifest and launch configuration. The canonical package hash and entry count were checked independently."
+  },
+  "campaign": {
+    "arsenal": [
+      "MA37 Assault Rifle",
+      "Magnum",
+      "Shotgun",
+      "Needle Rifle r19",
+      "M319 Grenade Launcher",
+      "M41 SPNKr",
+      "Fuel Rod Gun",
+      "Plasma Repeater",
+      "Energy Sword r17",
+      "Quick-thrown frag",
+      "Spartan fists",
+      "Soul Cube with Spartan first-person arms"
+    ],
+    "weaponNotes": [
+      "Needle Rifle r19 uses 35 body damage, 46 base headshot damage and 42 needles per fresh belt.",
+      "The SPNKr deals 250 direct damage and up to 210 splash damage with a 175-unit falloff. On Marine, the recorded torso-hit tests killed an Imp and both Commando variants.",
+      "The Plasma Repeater alternates barrels, holds its opening cadence for 31 shots and uses a segmented heat readout, manual venting and authored cyan projectile and chamber effects."
+    ],
+    "player": "Noble Six dark-steel first-person arms, stock-style third-person helmet and chest, Reach player vocalizations, a single jump cue and Doom surface footsteps.",
+    "hud": "Curved Reach HUD with scrolling compass, motion tracker, equipped-weapon icon, ammo pips, weapon-specific reticles, sprint meter, and shield and health bars.",
+    "shield": "30-point rechargeable shield with a four-second delay and a two-second full recharge. On Marine difficulty armor absorbs 25 percent of damage that passes the shield.",
+    "visor": "Flashlight key cycles flashlight, VISR and off. VISR enhances shadows, traces scenery and first-person models in blue, and identifies pickups, intel, hostiles and friendlies by color.",
+    "pda": "The wrist TacPad plays the UAC-PDA boot during the raise, transitions to the fullscreen PDA and returns to the TacPad display during lowering.",
+    "cinematic": "Mars City dropship opening uses the right-shoulder revision with a rigid pauldron mount, blended undersuit and preserved duffel grip."
+  },
+  "pending": [
+    {
+      "revision": "Reach-Dropship-Pose",
+      "state": "Reverted to Reach-Dropship-Shoulder."
+    },
+    {
+      "revision": "Reach-Dropship-Fit and Reach-Dropship-Front",
+      "state": "Private review builds. Shoulder and upper-arm deformation remain open for visual review across the whole opening."
+    },
+    {
+      "revision": "Reach-Rocket-Ammo-Pickups",
+      "state": "Staged. The small loose rocket grants 5 and the large case pickup grants 20. Repack against the current baseline and repeat pickup checks before promotion."
+    }
+  ],
+  "localHandoff": {
+    "pathsRelativeTo": "Local mod workspace root",
+    "operatingNotes": [
+      "AGENTS.md",
+      "PROGRESS.md"
+    ],
+    "releaseEvidence": "outputs/Reach-Dropship-Shoulder/report.json",
+    "recordedRuntimeChecks": [
+      "outputs/Reach-Dropship-Shoulder/validation/candidate-shoulder",
+      "outputs/Reach-Dropship-Shoulder/validation/campaign-copy"
+    ],
+    "readOnlyVerification": "python outputs/Reach-Clean-Baseline/tools/verify_installed.py",
+    "rollbackBackup": "outputs/Reach-Dropship-Shoulder/backup/baseline",
+    "priorPackageSha256": "d66bcf029965d799b5b29c3979d25ec3099d912544ef04dc3d8db78ec09ebf14"
+  }
+}
