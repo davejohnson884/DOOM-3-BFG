@@ -1,3 +1,65 @@
+# Reach Combat handoff — M392 DMR and the weapon porting workflow
+
+## Resume here
+
+The installed campaign runs the DMR material/HUD pass and the subsequent first-person offset revision. The owner rejected the **framing** after comparing the entire rifle against Reach. The offset pass is a rollback point. The visual correction is still open.
+
+- **Confirmed in source.** `assets/def/reach_dmr.def` selects `models/md5/weapons/reach_dmr/view.md5mesh`. The canonical renderer's `ReachWeaponProjection.h` omits that exact path from `ReachProjection::Eligible`. In `tr_frontend_addmodels.cpp`, eligibility gates the custom projection. The current DMR mesh therefore misses the owner-view correction used by the other rifles. No fix has been built or playtested at this handoff.
+- **Installed state.** Package SHA-256 `f902bdb08314aba5b42784d2c1a785217507333029b0b61c9135c85535e0d2c5`. Runtime SHA-256 `75717afbf14ace8d94ec3973e491c1dc5bd2ed144efb979d8b14f8324290d790`. Both were independently hashed in the canonical build and Steam install. Launch with `Play-Reach-projection.cmd`. The current DMR presentation offset is `(-2, -4, -1.3)`.
+- **Reproduce.** Hold B at the precision slot, scroll up for DMR or down for Needle Rifle, release to equip. They share the chaingun-slot unlock and `ammo_belt`. Benchmark against the Administration capture at `outputs/Reach-DMR-Framing/validation/final/precision_dmr.png`. The prior test proved switching and ammo conservation. Its visual check matched the rear lens center only. The guarded rollback for that offset revision is `outputs/Reach-DMR-Framing/Restore-previous-framing.cmd`.
+- **Reference.** Use the M392 idle at **2:44** in `work/reach-reticle-behavior/reference.mp4`. At 16:9, compare the scope center and diameter, front sight, ammo display, barrel tip, rear receiver crop and support forearm against the same frame. Then inspect firing, reload and return from scope. [Reach reference at 2:44](https://www.youtube.com/watch?v=GsX9VbNyURA&t=164s)
+- **First experiment.** Record a fixed-pose baseline at two world FOVs. Trace FP tagging, depth hack, allowed view ID and actual mesh/flash names. Enable the DMR owner-view path in a private build and repeat at the same two FOVs with a fixed weapon lens. Verify the rifle stays registered to its flash while the world changes. Fit position and orientation after this test. Compare at 16:9 and the owner's 3440×1440, then test scope, reload, wheel return and first shot in a campaign room. The best DMR lens and offset remain unknown.
+
+## How to take a Reach weapon through this mod
+
+Paths below refer to the local mod workspace. `B` is `outputs/Reach-Clean-Baseline`; `A` is `B/assets`. Read local `AGENTS.md` for the full paths and build setup. The newer compiled runtime, donor inputs, generated art, saves and validation captures live locally. The GitHub handoff records how to find and use them.
+
+### 1. Establish the inputs and the control
+
+Identify the active FP mesh, presentation alias, held mesh, pickup, collision shape, shader slots, markers, source animation variants and HUD bindings. Follow the game's equipped model through inherited definitions. The AR, for example, loads `view_appearance_r15.md5mesh`. Capture the current package in a campaign room and time-stamp the source footage for idle, fire, reload and the weapon's special action. For the DMR, start in `outputs/Reach-Eight-Weapon-Source-Assets`, `outputs/Reach-Eight-Weapon-HUD/DMR` and `work/dmr-quality/inspect_assets.py`.
+
+### 2. Restore surface detail in the original UV layout
+
+- Use an owner-approved redrawn diffuse when available. For donor restoration, compare a plain resample with a detail-preserving reconstruction on the same crop. Keep lettering, wear boundaries, UV islands and source alpha registered. The Magnum pilots compared Lanczos, HDCube Compact and Real-ESRGAN. The DMR used x4plus on a 1K source, reduced the result to 2K and blended a bounded luminance-detail delta into the original color. Its recipe clips that delta to ±20 on an 8-bit scale and applies 80%. Those values belong to the DMR recipe. See `work/dmr-quality/reconstruction.py`.
+- Inspect the donor shader for channel meanings and detail tiling. Decode the tangent normal, filter fine detail at the destination texel size, combine it with the base and renormalize. The DMR uses 120× donor tiling on hard surfaces and 60× on rubber. Shared UVs can still need separate normal strength and finish by material.
+- Pack **linear R = roughness, G = metalness, B = ambient occlusion** and bind with `rmaomap`. Use distinct ranges for coated metal, exposed steel, brass, composite and rubber. Keep intact paint dielectric and AO white unless a matching bake justifies darkening it. The Magnum uses shared 2K color/normal and three 1K finish maps. The shotgun masks the red shell hull separately from brass. Use the actual slot recipes in `work/weapon-materials` and `work/dmr-quality/surfaces.py`.
+- Keep decal ink, emissive displays, glass and optics in dedicated stages. The AR counter should remain readable under a moving light without a glossy reflection. The DMR counter samples the actual tens and ones. Keep the source colors in the approved DMR build. Audit bindings for FP, held and dropped geometry with `work/magnum-material-pilot/audit_materials.py`. Inspect freshly cooked mip chains and confirm ordinary packed finish maps have usage 12, linear BC1 and the intended dimensions. Judge highlights and grip detail in matched grazing light **and** a real campaign room. Full guide: `docs/weapon-materials.md`.
+
+### 3. Fit the model and keep aim, hands and effects aligned
+
+Use `B/source/engine/neo/renderer/ReachWeaponProjection.h` for the active owner-view projection and `B/source/native/WeaponProjection.h` for its recipe counterpart. The lens convention is horizontal FOV at 4:3. Read the requested per-model value as well as the fallback. The Plasma Repeater's documented fit used a 55° lens and 5.3° downward pitch. Its recipe uses two known camera offsets to estimate landmark depths, then fits translation, pitch, yaw, roll and focal length against 11 points across the receiver. Adapt `work/plasma-repeater-framing/fit.py` with the new weapon's landmarks. Account for the shared gun-root offset when converting console adjustments into definition values.
+
+Apply FP projection only to the owner's tagged depth-hacked viewmodel and attached FP effects. Keep mirrors, held models, pickups and scope subviews on their intended camera. The Repeater maps its apparent muzzle back into world space for the bolt start and muzzle light. Gameplay aim, spread and the eye-to-muzzle obstruction sweep stay authoritative. Check a nearby wall, both screen aspects and transitions where the muzzle or support hand travels farthest.
+
+### 4. Preserve animation, gameplay and sound timing
+
+- Preserve donor weights, joint indices, marker tracks and animation ID order. Append presentation aliases and recompute skinned bounds. Keep trigger-hand and support-hand tests separate. On the third-person MA37, the rifle follows the right-hand socket and a weighted left wrist goal follows torso blending, releasing during reload. Inspect strafing, pitch extremes, recoil and hand release frame by frame. The shotgun pump follows its hand target, with the muzzle and ejection markers held fixed. Local precedents: `outputs/Reach-MA37-Foregrip`, `outputs/Reach-Shotgun-Grip`, `outputs/Reach-Native-Spartan`.
+- Use the shared `A/script/weapon_machinegun.script` state machine and the per-weapon native adapters. Feed camera accents from `camera_control`: define removal, insertion and seating beats, preserve quiet endpoints, and keep the reticle on aim. See `B/docs/reload-cameras.md`. Check fire, equip, partial and empty reload, interruption, melee, frag, sprint entry/exit and landing. For third person, review body, weapon and moving props in motion as well as the FP capture.
+- Let real ammo/heat drive gameplay and presentation. Fill once at the insertion event. Shotgun fills per shell. Needle reload restores only the missing crystals starting at frame 48 at 30 Hz. Repeater fires from its cell and vents on Reload, with vent interruption supported. The DMR has a 15-round magazine and fires once on a held trigger. Wheel swaps must conserve the total across clip and reserve and survive a save/load.
+- Cue audio on the matching animation or projectile event. Separate loops, impacts and one-shots when they overlap. The sword runs hum on BODY, swing/lunge on BODY3 and impact on BODY2. Check interruption, switch-away, restored games and simultaneous sounds for cuts or doubled cues.
+
+### 5. Build FX in timed layers
+
+| Port | What gives it its character | Where to inspect it locally |
+| --- | --- | --- |
+| Plasma Repeater | The blue pilot stays between the barrels at idle. Alternating flashes use their own ports. During venting, short filaments move among chamber contacts, with low-opacity vapor behind them. Tie cooling and intensity to the live vent state. | `work/plasma-repeater-vent-final`, `B/docs/plasma-repeater.md` |
+| Fuel Rod | Green cartridge and live green-filtered optic. The projectile ignites after 100 ms for Doom's corridors, then sheds sparks under gravity. The impact opens yellow-white, resolves to lime and clears the flight light immediately, including at a close wall. | `B/docs/fuelrod.md`, `B/source/native/FuelRodFlight.cpp` |
+| M41 rocket | A short initial flash gives way to world-up gold streaks, rolling orange fire and gray smoke. Compare floor and wall impacts to check streak orientation, light lifetime and scorch. | `B/docs/rocket-launcher.md`, `B/docs/explosion-decals.md` |
+| Needle Rifle | Separate the muzzle flash, broken flight wake, hard-surface glint, embed flash and combine. Five eligible attachments drive one combine. The optical pulse follows the saved deadline and the original projectile owns damage and the single bank. Test the first shot after loading. | `B/docs/needle-rifle.md`, `outputs/Reach-Needle-Rifle-r16` through `r19` |
+| M319 and Sword | M319 uses independent flight sparks, hot core and layered detonation. Preserve the M319 r6 path selectors for linear BC7 and native depth behavior. Sword needs a moving emitter, separate core/halo, a contact-gated hit and cooling cuts attached to animated targets. | `B/source/native/M319Think.cpp`, `B/docs/energy-sword-plasma.md`, `B/docs/energy-sword.md` |
+
+Capture the first flash, flight, contact, decay and a frame after cleanup. Tune opacity, depth softening, palette and lifetime independently. Precache resources before the first action. Check smoke against geometry, lit and unlit backgrounds, close walls and moving targets. Give scorch and blade decals bounded UVs and coverage. For skinned overlays, vertex color bytes can contain bone indices. Keep overlay changes local to the effect. Retain shader source, matching DXIL/SPIR-V and applicable MSAA variants.
+
+### 6. Connect the HUD and validate the installed candidate
+
+Use each weapon's icon, meter, reticle layers and display bindings. Drive the curved upper-right cluster from the equipped weapon. Keep the aiming reticle centered. Magnum's outer ring stays fixed. Needle's inner circle expands only to the outer ring. Static reticles stay static through reload and dynamic reticles keep updating. Check enemy-red aim during fire, low/empty warning until insertion and reserve vs. heat. Repeater heat lights complete sections right-to-left. See `B/docs/campaign-hud.md`, `work/reach-reticle-behavior` and `work/reach-needle-reticle-pulse`.
+
+Build a small overlay and verify the candidate package and runtime match their manifests. Use private copies of owner settings/saves. Exercise cold equip/first shot, switching, partial/empty/interrupted reload, repeated input, effect cleanup, campaign save/restore, owner and third-person views. Use the QA input build for event timing and the production executable for final visual proof. Keep diagnostic overrides out of the final capture. For shader changes exercise both renderer backends and relevant MSAA paths. Record what actually ran and any coverage gaps. `B/tools/verify.py` checks the canonical package and `B/tools/verify_installed.py` checks the installation. Back up the predecessor before promotion, retain the guarded rollback, and hash the installed files. The DMR's working examples are `work/dmr-quality/campaign_check.py`, `work/dmr-framing/capture.py` and `outputs/Reach-DMR-Quality`.
+
+## Archived repository handoff
+
+The following December 7 snapshot is retained for its historical implementation notes. Its active task and build IDs have been superseded by the handoff above.
+
 # Reach Combat — handoff, verified 2026-12-07
 
 Read `AGENTS.md` for aliases/workflow. **Resume Sword r13 cooling burns; do not restart completed ports.** This table covers the entire project weapon set and unresolved Doom slot, not every unused weapon in Halo's armory.
