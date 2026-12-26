@@ -1,6 +1,50 @@
-# Reach Combat handoff — M392 DMR and the weapon porting workflow
+# Reach Combat handoff — MA37 textures and current campaign build
 
 ## Resume here
+
+The latest request was to identify the MA37 assault rifle diffuse and display maps. The texture export is complete. The installed weapon uses a 2048 × 2048 body diffuse. The extracted Reach donor is 1024 × 1024. Both are available locally for comparison. The owner has not requested an MA37 material change yet.
+
+Start with `AGENTS.md` in the canonical workspace. In its path table, `R` is the October 27 project and `B` is its clean baseline. The recent work and exports live in the separate session folder `C:/Users/Fyke/Documents/Codex/2026-12-20/hey`.
+
+### MA37 texture files
+
+Open `outputs/MA37 Assault Rifle textures/` in the December 20 session folder.
+
+| File | Use |
+| --- | --- |
+| `assault_rifle_diffuse_Reach_original.png` | Decoded 1024 × 1024 Reach donor diffuse for an original-resolution starting point. |
+| `assault_rifle_metal_diffuse.png` | Installed 2048 × 2048 diffuse shared by the composite and metal body finishes. |
+| `assault_rifle_rubber_diffuse.png` | Installed 2048 × 2048 rubber diffuse. |
+| `display_plate_self_illum.png` | Installed 128 × 512 emissive display plate. |
+| `rb_digits.png` | Separate 640 × 64 digit atlas used by the live ammo counter. |
+| `bullet_plate_self_illum.png`, `compass_self_illum.png` | Additional display layers. |
+
+Original DDS under `R/work/needle-rifle/donor-projectile-effects/effect-bitmaps/objects_weapons_rifle_assault_rifle_bitmaps_assault_rifle_diffuse_000.dds`. The installed maps are under `textures/reach/ar/` inside the live PK4. Check `B/assets/materials/reach_ar_surfaces.mtr` for surface bindings and digit stages. The PNG export did not require a deployment.
+
+### Installed build and verification
+
+The latest installed release is `R/outputs/Reach-Needle-Rifle-Live`. Its report records canonical promotion, runtime validation and unchanged owner saves/settings. The installed files were hashed again for this handoff.
+
+| Installed file | SHA-256 |
+| --- | --- |
+| `G/reach/reach.pk4` | `55508cf406758c5edc561e446ab32ba08ca7856500f00f77dc07988972e04c97` |
+| `G/ReachRBDoom3BFG.exe` | `275f0162a76478af1b612b6817a1e93258b351616871916c3f092e4be2f4ca92` |
+
+The release folder contains `report.json`, `validation/` and `Restore-before-Rifle-Live.cmd`. Its local source identity is `local-source:30bc56a90bbba13734b3b3b3aa57ac2d6378ede457058bbf145dd38ae6701c47`. The canonical engine overlay and assets are local. GitHub holds the project handoff.
+
+### Recent gameplay and presentation decisions
+
+- The Needler wall impact uses animated plasma strips with soft depth contact. Its quills have a socket-to-tip pulse, individual lights tied to visible ammo, and an independent spatial supercombine sound. The Needle Rifle now has the same live treatment, with twelve localized lights, rolling instrument emission and a charged/depleted display. See `work/needle-rifle-live` in the December session and `R/outputs/Reach-Needler-Socket-Lights`.
+- The wheel pairs Magnum/ODST Automag, Needle Rifle/DMR, Plasma Repeater/Needler, Grenade Launcher/Concussion Rifle and Rocket Launcher/Fuel Rod. The heavy pairing frees the BFG slot for a future Spartan Laser. Wheel open uses the Y-button sound, moving between segments uses cursor vertical, and scrolling to an alternate within a segment plays confirm A.
+- The M319 is the slower, harder direct hit. The Concussion Rifle handles groups with broader splash and its distinctive knockback/stun. Keep its selected lavender-white to hot-pink impact palette, layered discharge and restrained camera shake.
+- The Automag uses ODST animations and audio, remade body and add-on finishes, green rear sights, smoke-only fire and a red aiming laser. The Magnum and Automag use 190 ms and 200 ms minimum shot intervals respectively.
+- F controls the flashlight. The Magnum, Automag, shotgun and AR use their modeled lamps. Other weapons use the left EOD helmet module, with a faint first-person beam. VISR has its own binding. **Halo Controls** sits directly below **Spartan Armory**.
+- Use standard Doom 3 campaign maps such as `game/admin` for comparisons. Keep tests muted, windowed and in the background so the owner can work. Preserve the Fuel Rod's layered-effects approach when judging other Covenant effects.
+
+## Earlier GitHub handoff
+
+
+### Previous DMR checkpoint
 
 The installed campaign runs the DMR material/HUD pass and the subsequent first-person offset revision. The owner rejected the **framing** after comparing the entire rifle against Reach. The offset pass is a rollback point. The visual correction is still open.
 
